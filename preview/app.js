@@ -26,7 +26,7 @@ const NAV = [
 ];
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V24';
+const RYU_VERSION = 'V25';
 
 /* ---------- paletas ---------- */
 const PALETTES = [
@@ -309,8 +309,10 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
-  await maoLoad();
+  const { error }=await maoLoad();
   go(currentPage||'dashboard');
+  // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
+  if(error) showToast('No se pudieron cargar tus datos: '+error);
 }
 async function authSalir(){
   try{ await getDb()?.auth.signOut(); }catch(e){}
@@ -327,37 +329,48 @@ async function arrancarSesion(){
 }
 
 async function maoLoad(){
-  const db=getDb(); if(!db) return;
-  try{
-    const [{ data:v },{ data:c }]=await Promise.all([
-      db.from('vietnam').select('*').order('created_at'),
-      db.from('compromisos').select('*').order('orden')
-    ]);
-    if(v?.length) MAO_VIETNAM=v.map(r=>({_id:r.id,decision:r.decision,area:r.area,firmeza:r.firmeza,fecha:r.fecha,veces:r.veces,que_paso:r.que_paso,por_que_termina:r.por_que_termina,por_que_caigo:r.por_que_caigo,que_costo:r.que_costo}));
-    if(c?.length) MAO_COMPROMISOS=c.map(r=>({_id:r.id,titulo:r.titulo,area:r.area,desc:r.descripcion}));
-  }catch(e){ console.error('maoLoad:',e); }
+  const db=getDb(); if(!db) return { error:'La librería de Supabase no cargó' };
+  const [rv,rc]=await Promise.all([
+    db.from('vietnam').select('*').order('created_at'),
+    db.from('compromisos').select('*').order('orden')
+  ]);
+  // supabase-js NO lanza excepciones: el error viene en el resultado. Hay que mirarlo.
+  const error = rv.error || rc.error;
+  if(error){ console.error('maoLoad:',error); return { error:error.message }; }
+  if(rv.data?.length) MAO_VIETNAM=rv.data.map(r=>({_id:r.id,decision:r.decision,area:r.area,firmeza:r.firmeza,fecha:r.fecha,veces:r.veces,que_paso:r.que_paso,por_que_termina:r.por_que_termina,por_que_caigo:r.por_que_caigo,que_costo:r.que_costo}));
+  if(rc.data?.length) MAO_COMPROMISOS=rc.data.map(r=>({_id:r.id,titulo:r.titulo,area:r.area,desc:r.descripcion}));
+  return {};
 }
+/* Guarda todo lo pendiente. Cada fila va por separado: si una falla, las demás
+   igual se guardan, y devolvemos el primer error para mostrarlo de verdad. */
 async function maoSave(){
-  const db=getDb(); if(!db) return;
-  try{
-    for(const v of MAO_VIETNAM){
-      const row={decision:v.decision,area:v.area,firmeza:v.firmeza,fecha:v.fecha,veces:v.veces,que_paso:v.que_paso,por_que_termina:v.por_que_termina,por_que_caigo:v.por_que_caigo,que_costo:v.que_costo};
-      if(!v._id){
-        const { data }=await db.from('vietnam').insert(row).select('id').single();
-        if(data) v._id=data.id;
-      } else {
-        await db.from('vietnam').update(row).eq('id',v._id);
-      }
+  const db=getDb(); if(!db) return { error:'La librería de Supabase no cargó' };
+  const fallas=[];
+
+  for(const v of MAO_VIETNAM){
+    const row={decision:v.decision,area:v.area,firmeza:v.firmeza,fecha:v.fecha,veces:v.veces,
+               que_paso:v.que_paso,por_que_termina:v.por_que_termina,por_que_caigo:v.por_que_caigo,que_costo:v.que_costo};
+    if(!v._id){
+      const { data,error }=await db.from('vietnam').insert(row).select('id').single();
+      if(error) fallas.push(error.message); else v._id=data.id;
+    } else {
+      const { error }=await db.from('vietnam').update(row).eq('id',v._id);
+      if(error) fallas.push(error.message);
     }
-    for(const c of MAO_COMPROMISOS){
-      if(!c._id){
-        const { data }=await db.from('compromisos').insert({titulo:c.titulo,area:c.area,descripcion:c.desc}).select('id').single();
-        if(data) c._id=data.id;
-      } else {
-        await db.from('compromisos').update({titulo:c.titulo,area:c.area,descripcion:c.desc}).eq('id',c._id);
-      }
+  }
+  for(const c of MAO_COMPROMISOS){
+    const row={titulo:c.titulo,area:c.area,descripcion:c.desc};
+    if(!c._id){
+      const { data,error }=await db.from('compromisos').insert(row).select('id').single();
+      if(error) fallas.push(error.message); else c._id=data.id;
+    } else {
+      const { error }=await db.from('compromisos').update(row).eq('id',c._id);
+      if(error) fallas.push(error.message);
     }
-  }catch(e){ console.error('maoSave:',e); }
+  }
+
+  if(fallas.length){ console.error('maoSave:',fallas); return { error:fallas[0] }; }
+  return {};
 }
 function showToast(msg){
   const t=document.createElement('div');
@@ -382,7 +395,7 @@ function ensureMaoModal(){
       <div id="mao-m-body"></div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)">
         <button class="btn" onclick="closeMaoModal()">Cancelar</button>
-        <button class="btn accent" onclick="submitMaoEntry()">Guardar entrada</button>
+        <button class="btn accent" id="mao-guardar" onclick="submitMaoEntry()">Guardar entrada</button>
       </div>
     </div>`;
   m.addEventListener('click',e=>{ if(e.target===m) closeMaoModal(); });
@@ -527,7 +540,8 @@ async function maoSaveDetail(){
   v.decision=t; v.area=g('de-area'); v.fecha=g('de-fecha');
   v.firmeza=document.querySelector('input[name="de-firmeza"]:checked')?.value||v.firmeza;
   VIETNAM_CAMPOS.forEach(([key],k)=>{ v[key]=g('de-f'+k); });
-  await maoSave();
+  const { error }=await maoSave();
+  if(error){ showToast('No se guardó: '+error); return; }
   maoDetailEditing=false; renderMaoDrawer();
   const keep=maoDetailIdx;
   go('compromisos'); setTimeout(()=>{ maoTab('vietnam'); maoDetailIdx=keep; },10);
@@ -537,14 +551,16 @@ async function maoDeleteDetail(){
   if(!maoDetailConfirmDel){ maoDetailConfirmDel=true; renderMaoDrawer(); return; }
   const v=MAO_VIETNAM[maoDetailIdx]; if(!v) return;
   const db=getDb();
-  try{ if(v._id && db) await db.from('vietnam').delete().eq('id',v._id); }
-  catch(e){ console.error('maoDeleteDetail:',e); showToast('No se pudo eliminar'); return; }
+  if(v._id && db){
+    const { error }=await db.from('vietnam').delete().eq('id',v._id);
+    if(error){ console.error('maoDeleteDetail:',error); showToast('No se pudo eliminar: '+error.message); return; }
+  }
   MAO_VIETNAM.splice(maoDetailIdx,1);
   closeMaoDrawer();
   go('compromisos'); setTimeout(()=>maoTab('vietnam'),10);
   showToast('Entrada eliminada');
 }
-function submitMaoEntry(){
+async function submitMaoEntry(){
   const tab=maoActiveTab;
   const titulo=document.getElementById('mf-titulo')?.value?.trim();
   const area=document.getElementById('mf-area')?.value?.trim();
@@ -563,9 +579,24 @@ function submitMaoEntry(){
     const desc=document.getElementById('mf-desc')?.value?.trim()||'';
     MAO_COMPROMISOS.push({titulo,area,desc});
   }
-  maoSave(); closeMaoModal();
+  const btn=document.getElementById('mao-guardar');
+  if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
+  const { error }=await maoSave();
+  if(btn){ btn.disabled=false; btn.textContent='Guardar entrada'; }
+
+  if(error){
+    // Sacamos de memoria lo que no llegó a la base: la pantalla no debe mostrar
+    // algo que no existe en Supabase.
+    if(tab==='vietnam') MAO_VIETNAM=MAO_VIETNAM.filter(v=>v._id);
+    else                MAO_COMPROMISOS=MAO_COMPROMISOS.filter(c=>c._id);
+    showToast('No se guardó: '+error);
+    return;
+  }
+
+  closeMaoModal();
   go('compromisos');
   setTimeout(()=>maoTab(tab),10);
+  showToast('Guardado en la base');
 }
 
 /* ============================================================
