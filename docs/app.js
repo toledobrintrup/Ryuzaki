@@ -2,50 +2,53 @@
    RYUZAKI — app.js  (prototype / preview)
    ============================================================ */
 
-/* ---------- nav config ---------- */
+/* ---------- menú: secciones agrupadas por área de la vida ---------- */
 const NAV = [
-  { id:'dashboard',  label:'Dashboard',            group:'PRINCIPAL' },
-  { id:'fin-pers',   label:'Finanzas Personales',   group:'PRINCIPAL' },
-  { id:'manos-obra', label:'Manos a la obra',        group:'PRINCIPAL' },
-  { id:'compromisos', label:'Compromisos',            group:'PRINCIPAL' },
-  { id:'futuro',     label:'Corporación Futuro',     group:'NEGOCIOS' },
-  { id:'bosquemar',  label:'C.D. Bosquemar',         group:'NEGOCIOS' },
-  { id:'construcc',  label:'Construcciones',         group:'NEGOCIOS' },
-  { id:'finanzas',   label:'Finanzas',               group:'NEGOCIOS' },
-  { id:'mix',        label:'Mix / Mastering',        group:'CREATIVO' },
-  { id:'musica',     label:'Creación Musical',       group:'CREATIVO' },
-  { id:'contenido',  label:'Creación de Contenido',  group:'CREATIVO' },
-  { id:'ingles',     label:'Aprender Inglés',        group:'APRENDIZAJE' },
-  { id:'interprete', label:'Intérprete',             group:'APRENDIZAJE', children:[
+  { id:'dashboard',     label:'Hoy' },
+  { id:'fin-pers',      label:'Finanzas personales',   group:'Finanzas',    area:'finanzas' },
+  { id:'finanzas',      label:'Finanzas de negocios',  group:'Finanzas',    area:'finanzas' },
+  { id:'manos-obra',    label:'Manos a la obra',       group:'Personal',    area:'personal' },
+  { id:'futuro',        label:'Corporación Futuro',    group:'Negocios',    area:'negocios' },
+  { id:'bosquemar',     label:'C.D. Bosquemar',        group:'Negocios',    area:'negocios' },
+  { id:'construcc',     label:'Construcciones',        group:'Negocios',    area:'negocios' },
+  { id:'musica',        label:'Creación musical',      group:'Creativo',    area:'creativo' },
+  { id:'mix',           label:'Mix / Mastering',       group:'Creativo',    area:'creativo' },
+  { id:'contenido',     label:'Creación de contenido', group:'Creativo',    area:'creativo' },
+  { id:'cuaderno',      label:'Cuaderno',              group:'Creativo',    area:'creativo' },
+  { id:'equipo',        label:'Equipo',                group:'Creativo',    area:'creativo' },
+  { id:'ingles',        label:'Inglés',                group:'Aprendizaje', area:'aprendizaje' },
+  { id:'interprete',    label:'Intérprete',            group:'Aprendizaje', area:'aprendizaje', children:[
       { id:'bajo',     label:'Bajo' },
       { id:'piano',    label:'Piano' },
       { id:'guitarra', label:'Guitarra' },
   ]},
-  { id:'filosofia',    label:'Filosofía / Teología',   group:'APRENDIZAJE' },
-  { id:'configuracion', label:'Configuración',          group:'SISTEMA' },
+  { id:'filosofia',     label:'Filosofía / Teología',  group:'Aprendizaje', area:'aprendizaje' },
+  { id:'compromisos',   label:'Compromisos',           group:'Legado',      area:'legado' },
+  { id:'testamento',    label:'Testamento',            group:'Legado',      area:'legado' },
+  { id:'configuracion', label:'Configuración',         group:'Sistema',     area:'sistema' },
 ];
+/* color de cada área (ver styles.css) */
+const AREA = {
+  finanzas:'var(--area-finanzas)', personal:'var(--area-personal)', negocios:'var(--area-negocios)',
+  creativo:'var(--area-creativo)', aprendizaje:'var(--area-aprendizaje)', legado:'var(--rojo)', sistema:'var(--ink-faint)',
+};
+/* número índice fijo de cada sección (01 Hoy, 02…), su nombre y su área */
+const NAV_META = {};
+(function(){
+  let ix=0;
+  NAV.forEach(n=>{
+    ix++; const k=String(ix).padStart(2,'0');
+    NAV_META[n.id]={ ix:k, label:n.label, area:n.area };
+    (n.children||[]).forEach(c=>{ NAV_META[c.id]={ ix:k, label:n.label+' · '+c.label, area:n.area }; });
+  });
+})();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V25';
+const RYU_VERSION = 'V26';
 
-/* ---------- paletas ---------- */
-const PALETTES = [
-  {id:'default', name:'Actual',   sub:'referencia',     bg:'#0d0f12', sf:'#15181c'},
-  {id:'carbon',  name:'Carbón',   sub:'neutro puro',    bg:'#141414', sf:'#202020'},
-  {id:'pizarra', name:'Pizarra',  sub:'azul grafito',   bg:'#0e1420', sf:'#16202e'},
-  {id:'tostado', name:'Tostado',  sub:'grafito cálido', bg:'#131010', sf:'#1d1916'},
-  {id:'musgo',   name:'Musgo',    sub:'terminal verde', bg:'#0d1209', sf:'#141a10'},
-  {id:'ceniza',  name:'Ceniza',   sub:'gris cómodo',    bg:'#1c1c1e', sf:'#2c2c2e'},
-];
+/* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
-
-function getPalette(){ return localStorage.getItem('ryu-palette')||'default'; }
-function setPalette(id){
-  if(id==='default') document.documentElement.removeAttribute('data-palette');
-  else document.documentElement.setAttribute('data-palette', id);
-  try{ localStorage.setItem('ryu-palette', id); }catch(e){}
-  if(currentPage==='configuracion') setTimeout(()=>go('configuracion'), 40);
-}
+try{ localStorage.removeItem('ryu-palette'); }catch(e){}
 let maoActiveTab = 'vietnam';
 function maoTab(id){
   maoActiveTab = id;
@@ -63,9 +66,148 @@ const heat = (n=80)=>{ let s=''; for(let i=0;i<n;i++){ const r=Math.random(); co
 const donut = (pct,label)=>{ const r=46,c=2*Math.PI*r,off=c-(pct/100)*c; return `<div class="donut-wrap"><div class="donut"><svg width="120" height="120"><circle class="track" cx="60" cy="60" r="${r}" fill="none" stroke-width="10"/><circle class="val" cx="60" cy="60" r="${r}" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg></div><div class="center"><b>${pct}%</b><small>${label}</small></div></div>`; };
 
 /* ============================================================
-   COMPONENT BUILDERS
+   PIEZAS DEL SISTEMA DE DISEÑO
+   Versión en HTML de los componentes de window.Ryuzaki (design system en claude.ai)
    ============================================================ */
-function head(tag,title,desc,actions){ return `<div class="view-head fade"><div class="view-title"><span class="vt-tag">${tag}</span><h1>${title}</h1><p>${desc}</p></div><div class="view-actions">${actions.join('')}</div></div>`; }
+const sq = (area,s=9)=>`<i class="ry-sq" style="background:${AREA[area]||AREA.sistema};width:${s}px;height:${s}px"></i>`;
+const ixOf = id => NAV_META[id]?.ix || '';
+const RY_LED = '<i class="ry-led" aria-hidden="true"></i>';
+let ryUid = 0;
+
+/* rótulo mono con cuadro de área y número índice: ■ 02 · PATRIMONIO NETO */
+function ryLabel(text, area, id){ const ix=id?ixOf(id):''; return `<span class="ry-label">${area?sq(area):''}${ix?ix+' · ':''}${text}</span>`; }
+/* separador de bloque con sus cuadros de área y una acción opcional [texto, sección] */
+function rySec(text, areas=[], action){
+  return `<div class="sec-title">${areas.map(a=>`<i style="background:${AREA[a]}"></i>`).join('')}${text}${action?`<a href="#" onclick="go('${action[1]}');return false">${action[0]}</a>`:''}</div>`;
+}
+/* chip de estado: siempre con palabra */
+function ryStatus(text, tone='neutral'){ return `<span class="ry-status ${tone}">${text}</span>`; }
+/* cifra: grande con tinta degradada, o en puntos (mx) */
+function ryFig(text, size='lg', o={}){ return `<span class="ry-fig ry-fig-${size} ${o.mx?'mx':'ry-ink'} ${o.tone||''}"${o.style?` style="${o.style}"`:''}>${text}</span>`; }
+function ryMini(k, v, pos){ return `<div class="ry-mini ${pos?'pos':''}"><span>${k}</span>${ryFig(v,'sm',{mx:true,tone:pos?'pos':''})}</div>`; }
+function mesesAtras(n){
+  const M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']; const m=new Date().getMonth(); const out=[];
+  for(let i=n-1;i>=0;i--) out.push(M[(m-i+120)%12]);
+  return out;
+}
+
+/* curva suave con área roja y punto final que late */
+function smoothPath(pts){
+  let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
+    d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+  }
+  return d;
+}
+function ryLineChart(values, labels, label, H=200){
+  const id='rylc'+(++ryUid), W=640, n=values.length;
+  let lo=Math.min(...values), hi=Math.max(...values); const sp=(hi-lo)||1; lo-=sp*.12; hi+=sp*.08;
+  const pts=values.map((v,i)=>[12+i*((W-24)/Math.max(1,n-1)), (H-20)-(v-lo)/(hi-lo)*(H-40)]);
+  const d=smoothPath(pts), L=pts[n-1], lx=L[0].toFixed(1), ly=L[1].toFixed(1);
+  let grid=''; for(let j=0;j<5;j++) for(let i=0;i<n;i++) grid+=`<circle cx="${pts[i][0].toFixed(1)}" cy="${(20+j*((H-40)/4)).toFixed(1)}" r="1.3" class="d-grid"/>`;
+  const x = labels?`<figcaption class="ry-chart-x">${labels.map((l,i)=>`<span class="${i===labels.length-1?'now':''}">${l}</span>`).join('')}</figcaption>`:'';
+  return `<figure class="ry-chart"><svg class="ry-dsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+    <defs>
+      <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rojo);stop-opacity:.22"/><stop offset="1" style="stop-color:var(--rojo);stop-opacity:0"/></linearGradient>
+      <linearGradient id="${id}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--ink-faint)"/><stop offset=".7" style="stop-color:var(--ink)"/><stop offset="1" style="stop-color:var(--rojo)"/></linearGradient>
+    </defs>
+    ${grid}
+    <path d="${d} L${lx} ${H} L${pts[0][0].toFixed(1)} ${H} Z" fill="url(#${id}a)"/>
+    <path d="${d}" fill="none" stroke="url(#${id}l)" stroke-width="3" stroke-linecap="round"/>
+    <circle class="d-rojo pulso" cx="${lx}" cy="${ly}" r="18" opacity=".12"/>
+    <circle class="d-rojo" cx="${lx}" cy="${ly}" r="10" opacity=".22"/>
+    <circle class="d-rojo" cx="${lx}" cy="${ly}" r="5.5" stroke="#fff" stroke-width="2"/>
+  </svg>${x}</figure>`;
+}
+
+/* una racha: los últimos días en puntos, hoy en LED */
+function ryDotRow(label, days, total=14, today=false){
+  let d=''; for(let i=0;i<total;i++){ const on=(total-1-i)<days, hoy=today&&i===total-1; d+=`<i class="ry-dot${on?' on':''}${hoy?' hoy':''}"></i>`; }
+  return `<div class="ry-dotrow"><span class="ry-dotrow-k">${label}</span><span class="ry-dots" role="img" aria-label="${days} días seguidos">${d}</span><span class="ry-dotrow-v">${days}</span></div>`;
+}
+/* avance en puntos ámbar (área Aprendizaje) */
+function ryDotProgress(value, count=10){
+  const v=Math.max(0,Math.min(100,value)), on=Math.round(v/100*count); let d='';
+  for(let i=0;i<count;i++) d+=`<i class="ry-dot${i<on?' amb':''}"></i>`;
+  return `<span class="ry-dots lg" role="img" aria-label="${v} % de avance">${d}</span>`;
+}
+
+/* pictogramas de 11×9 puntos: # tinta · r LED · . apagado */
+const GLYPHS = {
+  colegio:['.....#rr...','.....#.....','....###....','..#######..','.#########.','..#.#.#.#..','..#######..','..#.###.#..','###########'],
+  cancha: ['###########','#....#....#','##...#...##','#.#.###.#.#','#.#.#r#.#.#','#.#.###.#.#','##...#...##','#....#....#','###########'],
+  obra:   ['###########','.#.......#.','.#.......r.','.#.......r.','.#....####.','.#....#..#.','.#....####.','.#....#..#.','###########'],
+  libro:  ['...........','.####.####.','.#..#.#..#.','.####.####.','.#..#.#..#.','.####.####.','.#..#r#..#.','.#########.','...........'],
+  nota:   ['......####.','......#..#.','......#..#.','......#..#.','......#..#.','..####...#.','.#####.###.','.#####.###.','..###......'],
+  pluma:  ['........##.','.......###.','......###..','.....###...','....###....','...###.....','..##.......','.r.........','r..........'],
+  sello:  ['...#####...','..#.....#..','.#..###..#.','.#.#.r.#.#.','.#..###..#.','..#.....#..','...#####...','....#.#....','...##.##...'],
+};
+function ryGuitarDots(){
+  const inside=(x,y)=>{
+    const e1=((x-95)/74)**2+((y-150)/70)**2<=1, e2=((x-207)/50)**2+((y-150)/58)**2<=1;
+    const waist=x>=130&&x<=200&&Math.abs(y-150)<=46, cut=(x-252)**2+(y-205)**2<=1600;
+    return (e1||e2||waist)&&!cut;
+  };
+  const out=[];
+  for(let y=70;y<=230;y+=8) for(let x=12;x<=396;x+=8){
+    const b=(x-182)**2+(y-150)**2, hole=b<=324, ring=b>324&&b<=576;
+    const bridge=x>=64&&x<=84&&Math.abs(y-150)<=22, neck=x>=196&&x<=340&&Math.abs(y-150)<=10, head=x>340&&x<=390&&Math.abs(y-150)<=18;
+    let c=null;
+    if(head||neck) c='d-ink';
+    else if(inside(x,y)) c=hole?null:(bridge?'d-rojo':(ring?'d-grey':'d-ink'));
+    if(c) out.push([x,y,c]);
+  }
+  return out;
+}
+function ryGlyph(name, size=96, label){
+  if(name==='guitarra'){
+    return `<svg class="ry-dsvg" viewBox="0 60 400 180" style="width:100%;height:auto;display:block" role="img" aria-label="${label||'Guitarra en puntos'}">${ryGuitarDots().map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="3" class="${c}"/>`).join('')}</svg>`;
+  }
+  const rows=GLYPHS[name]||[], cols=rows[0]?.length||0;
+  return `<svg class="ry-dsvg" width="${size}" height="${Math.round(size*rows.length/(cols||1))}" viewBox="0 0 ${cols*10} ${rows.length*10}" aria-hidden="true">${rows.map((row,r)=>row.split('').map((ch,c)=>`<circle cx="${5+c*10}" cy="${5+r*10}" r="3.6" class="${ch==='#'?'d-ink':ch==='r'?'d-led':'d-ghost'}"/>`).join('')).join('')}</svg>`;
+}
+
+/* el logo vivo: la L de puntos dentro del anillo de las 24 horas del día */
+const L_PAT = ['gg.......gg','g.........g','...#.......','...#.......','...#.......','...#.......','...#....r..','...#####r..','g.........g','gg.......gg'];
+function ryMark(size=176, hour=new Date().getHours()){
+  const id='ryg'+(++ryUid), glow=`filter="url(#${id})"`;
+  let s=`<svg class="ry-dsvg" width="${size}" height="${size}" viewBox="0 0 200 200" role="img" aria-label="Ryuzaki · van ${hour} de 24 horas del día"><defs><filter id="${id}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  for(let i=0;i<24;i++){
+    const a=(-90+i*15)*Math.PI/180, now=i===hour;
+    s+=`<circle cx="${(100+88*Math.cos(a)).toFixed(1)}" cy="${(100+88*Math.sin(a)).toFixed(1)}" r="${now?5:3.6}" class="${i<hour?'d-ink':now?'d-led':'d-off'}" ${now?glow:''}/>`;
+  }
+  L_PAT.forEach((row,r)=>row.split('').forEach((ch,c)=>{
+    s+=`<circle cx="${50+c*10}" cy="${55+r*10}" r="3.4" class="${ch==='#'?'d-ink':ch==='r'?'d-led bl':ch==='g'?'d-grey':'d-ghost'}" ${ch==='r'?glow:''}/>`;
+  }));
+  return s+'</svg>';
+}
+/* medalla plana de un récord */
+function ryMedal(value, caption='Récord'){ return `<div class="ry-medal" role="img" aria-label="${caption}: ${value}"><div class="ry-medal-in"><span class="ry-medal-v">${value}</span><span class="ry-medal-k">${caption}</span></div></div>`; }
+/* paso de una lista (testamento, trámites) con su estado en palabra */
+function ryCheck(text, status, tone='neutral', done=false){ return `<div class="ry-check${done?' done':''}" role="listitem"><span class="ry-check-box" aria-hidden="true"></span><span class="ry-check-l">${text}</span>${status?ryStatus(status,tone):''}</div>`; }
+/* ficha de equipo, como en una tienda */
+function ryProduct(p){
+  const media = p.ilustracion || `<span class="ry-stage-add">+ Agregar foto</span>`;
+  return `<article class="card ry-product${p.featured?' featured':''}">
+    <div class="ry-stage${p.ilustracion?'':' vacio'}">${media}${p.caption?`<span class="ry-stage-cap">${p.caption}</span>`:''}</div>
+    <div class="ry-product-body">
+      <div class="ry-head"><span class="ry-product-cat">${p.categoria}</span>${p.codigo?`<span class="ry-product-code">${p.codigo}</span>`:''}</div>
+      <span class="ry-product-name ry-ink">${p.nombre}</span>
+      ${p.chips?`<div class="chips">${p.chips.map(c=>`<span class="ry-chip">${c}</span>`).join('')}</div>`:''}
+      ${p.specs?`<div class="ry-specs">${p.specs.map(s=>`<div><span>${s[0]}</span><span>${s[1]}</span></div>`).join('')}</div>`:''}
+      ${(p.anio||p.valor)?`<div class="ry-product-foot"><span>${p.anio||''}</span><span class="ry-product-value">${p.valor||''}</span></div>`:''}
+    </div>
+  </article>`;
+}
+
+/* ============================================================
+   COMPONENT BUILDERS (secciones antiguas: se visten con styles.css)
+   ============================================================ */
+function head(tag,title,desc,actions){
+  const m = NAV_META[currentPage]||{};
+  return `<div class="view-head fade"><div class="view-title"><span class="vt-tag"><i style="background:${AREA[m.area]||AREA.sistema}"></i>${m.ix?m.ix+' · ':''}${tag}</span><h1>${title}</h1><p>${desc}</p></div><div class="view-actions">${actions.join('')}</div></div>`;
+}
 function btn(t,c=''){ return `<button class="btn ${c}">${t}</button>`; }
 function cl(label,tag){ return `<div class="card-head"><span class="card-label"><i></i>${label}</span>${tag?`<span class="card-tag">${tag}</span>`:''}</div>`; }
 function clr(label,tag){ return `<span class="card-label"><i></i>${label}</span>${tag?`<span class="card-tag">${tag}</span>`:''}`; }
@@ -153,6 +295,32 @@ const CUERPO = {
 };
 const CONTENIDO = { diasMes:11, racha:6, piezasMes:7, publicadas:4, borradores:3 };
 
+/* Patrimonio para Hoy · cifras de ejemplo, en millones */
+const PATRIMONIO = {
+  serie:[38.1,38.9,39.4,40.2,41.0,41.3,42.7,43.5,44.9,46.0,47.2,48.32],
+  total:'$48.320.000', delta:'▲ 2,4 % este mes',
+  ingresos:'4.850.000', gastos:'3.120.000', ahorro:'1.730.000',
+};
+/* Equipo e instrumentos · lo que no se sabe va entre corchetes, no se inventa */
+const EQUIPO = [
+  { nombre:'Taylor 812ce', categoria:'Guitarra electroacústica', codigo:'812CE', guitarra:true,
+    chips:['Grand Concert','Cutaway','Electroacústica'],
+    specs:[['Marca','Taylor'],['Modelo','812ce'],['N.º de serie','[—]'],['Estado','[—]']],
+    anio:'[Año]', valor:'[Valor]' },
+  { nombre:'[Tu bajo]',    categoria:'Bajo',    anio:'Por registrar' },
+  { nombre:'[Tu teclado]', categoria:'Teclado', anio:'Por registrar' },
+];
+const eqItem = e => e.guitarra
+  ? { ...e, caption:'Ilustración · foto real pendiente', ilustracion:`<div style="width:90%">${ryGlyph('guitarra',0,'Guitarra Taylor 812ce en puntos')}</div>` }
+  : e;
+/* Testamento · partes del borrador (aún sin tabla en la base) */
+const TESTAMENTO = [
+  { parte:'Inventario de bienes',       estado:'Por definir' },
+  { parte:'Herederos y bienes',         estado:'Por definir' },
+  { parte:'Cuentas y claves de acceso', estado:'Por definir' },
+  { parte:'Revisión con abogado',       estado:'Pendiente', tone:'wait' },
+];
+
 /* tarjeta de racha · el número manda, el récord susurra */
 function rachaCard(r){
   const esRecord = r.dias>=r.record && r.dias>0;
@@ -212,9 +380,9 @@ function hayPasskeys(){
    ============================================================ */
 const RYU_MARK_SVG = `<svg class="ry-mark" viewBox="0 0 48 48" fill="none" aria-label="Ryuzaki">
   <path class="cm" d="M7 14V7H14 M34 7H41V14 M7 34V41H14 M41 34V41H34"/>
-  <rect class="gl" x="16" y="12" width="6.2" height="22" rx="1"/>
-  <rect class="gl" x="16" y="27.8" width="15.5" height="6.2" rx="1"/>
-  <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5" rx="1"/>
+  <rect class="gl" x="16" y="12" width="6.2" height="22"/>
+  <rect class="gl" x="16" y="27.8" width="15.5" height="6.2"/>
+  <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5"/>
 </svg>`;
 let ryuCorreoPendiente = '';
 
@@ -239,7 +407,7 @@ function renderGateStep(paso='clave'){
 
   if(paso==='esperando'){
     s.innerHTML=`
-      <div class="gate-wait">☝</div>
+      <div class="gate-wait"><i></i></div>
       <div class="gate-hint" style="margin-bottom:0">Esperando tu huella…</div>
       <button class="gate-back" onclick="renderGateStep('clave')">Usar contraseña</button>`;
     return;
@@ -251,7 +419,7 @@ function renderGateStep(paso='clave'){
     <input type="password" id="gate-clave" class="form-input" placeholder="contraseña" autocomplete="current-password" style="margin-top:9px">
     <button class="btn accent" id="gate-btn" onclick="authEntrar()" style="width:100%;margin-top:12px">Entrar</button>
     <div class="gate-err" id="gate-err"></div>
-    ${hayPasskeys()?`<button class="gate-back" onclick="authPasskey()">☝ Reintentar con Touch ID</button>`:''}`;
+    ${hayPasskeys()?`<button class="gate-back" onclick="authPasskey()">Reintentar con Touch ID</button>`:''}`;
   const enter=e=>{ if(e.key==='Enter') authEntrar(); };
   const c=document.getElementById('gate-correo'), p=document.getElementById('gate-clave');
   c?.addEventListener('keydown',enter); p?.addEventListener('keydown',enter);
@@ -318,7 +486,13 @@ async function authSalir(){
   try{ await getDb()?.auth.signOut(); }catch(e){}
   location.reload();
 }
+/* Modo demo: solo en el computador (localhost o archivo local) y con ?demo en la dirección.
+   Se salta la pantalla de acceso para revisar el diseño. Los datos siguen cerrados:
+   sin sesión la base no entrega nada. En ryuzaki.cl esto no se activa. */
+const RYU_DEMO = (['localhost','127.0.0.1',''].includes(location.hostname) || location.protocol==='file:')
+  && new URLSearchParams(location.search).has('demo');
 async function arrancarSesion(){
+  if(RYU_DEMO){ console.info('Ryuzaki · modo demo local, sin sesión'); return; }
   const db=getDb();
   if(!db){ console.error('supabase-js no cargó'); return; }
   const { data }=await db.auth.getSession();
@@ -374,7 +548,7 @@ async function maoSave(){
 }
 function showToast(msg){
   const t=document.createElement('div');
-  t.style.cssText='position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink-soft);font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;padding:10px 20px;border-radius:30px;z-index:300;pointer-events:none;opacity:0;transition:opacity .2s';
+  t.style.cssText='position:fixed;bottom:56px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.96);box-shadow:var(--shadow-glass-hover);color:var(--ink);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;padding:12px 20px;z-index:300;pointer-events:none;opacity:0;transition:opacity .2s;max-width:90vw';
   t.textContent=msg; document.body.appendChild(t);
   requestAnimationFrame(()=>{ t.style.opacity='1'; });
   setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),200); },2500);
@@ -382,15 +556,15 @@ function showToast(msg){
 function ensureMaoModal(){
   if(document.getElementById('mao-modal')) return;
   const m=document.createElement('div'); m.id='mao-modal';
-  m.style.cssText='display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;background:rgba(0,0,0,.72);backdrop-filter:blur(4px)';
+  m.style.cssText='display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;background:rgba(236,238,242,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
   m.innerHTML=`
-    <div id="mao-mbox" style="background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius);padding:28px 32px;width:min(560px,92vw);max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-h)">
+    <div id="mao-mbox" style="background:rgba(255,255,255,.96);box-shadow:var(--shadow-glass-hover);padding:28px 32px;width:min(560px,92vw);max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-h)">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px">
         <div>
           <div style="font-family:var(--f-mono);font-size:9px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:4px">NUEVA ENTRADA</div>
           <div id="mao-m-title" style="font-size:17px;font-weight:600;color:var(--ink)"></div>
         </div>
-        <button onclick="closeMaoModal()" style="background:none;border:1px solid var(--line-2);border-radius:6px;color:var(--muted);font-size:14px;cursor:pointer;padding:5px 9px;line-height:1;margin-top:2px">✕</button>
+        <button onclick="closeMaoModal()" aria-label="Cerrar" style="background:var(--surface-bright);border:none;box-shadow:var(--shadow-key);color:var(--ink);font-size:14px;cursor:pointer;padding:0;width:36px;height:36px;line-height:1;margin-top:2px">✕</button>
       </div>
       <div id="mao-m-body"></div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)">
@@ -522,7 +696,7 @@ function renderMaoDrawer(){
       <div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:16px">
         <div class="drawer-n">${n}</div>
         <div style="font-family:var(--f-mono);font-size:9px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;padding-top:6px">${maoDetailEditing?'Editando entrada':'No te olvides de Vietnam'}</div>
-        <button onclick="closeMaoDrawer()" style="background:none;border:1px solid var(--line-2);border-radius:6px;color:var(--muted);font-size:14px;cursor:pointer;padding:5px 9px;line-height:1;margin-left:auto">✕</button>
+        <button onclick="closeMaoDrawer()" aria-label="Cerrar" style="background:var(--surface-bright);border:none;box-shadow:var(--shadow-key);color:var(--ink);font-size:14px;cursor:pointer;padding:0;width:36px;height:36px;line-height:1;margin-left:auto">✕</button>
       </div>
       ${head}
     </div>
@@ -604,39 +778,103 @@ async function submitMaoEntry(){
    ============================================================ */
 const PAGES = {
 
-  /* ---------------- DASHBOARD ---------------- */
-  dashboard:()=>`
-  ${head('SISTEMA · 07 JUN 2026','Buenas tardes, Gabriel','Balanced scorecard de tu vida. Todo lo que importa, en un solo plano.',[btn('+ Nota rápida'),btn('Reporte diario','accent')])}
-  <div class="grid">
-    <div class="card c-3">${cl('CLP / USD','LIVE')}<div class="metric sm">$945,30</div><div class="metric-sub"><span class="delta down">▼ 0,8%</span> hoy</div>${spark([60,58,62,55,50,48,52,46,44,40])}</div>
-    <div class="card c-3">${cl('UF','SBIF')}<div class="metric sm">$38.402</div><div class="metric-sub"><span class="delta up">▲ 0,1%</span> hoy</div>${spark([40,42,44,43,46,48,50,52,55,58])}</div>
-    <div class="card c-3">${cl('PATRIMONIO','NETO')}<div class="metric sm">$1.84B</div><div class="metric-sub"><span class="delta up">▲ 4,2%</span> mes</div>${spark([30,34,38,36,42,46,50,55,60,68])}</div>
-    <div class="card c-3">${cl('CLIMA','PTO VARAS')}<div class="weather"><div class="wx-ico">☁</div><div class="wx-temp">8°</div><div class="wx-meta">Nublado<br/>↑12° ↓4°<br/>Lluvia 60%<br/>Viento 14km/h</div></div></div>
+  /* ---------------- HOY ---------------- */
+  dashboard:()=>{
+    const now=new Date(), h=now.getHours();
+    const saludo = h<6?'Buenas noches':h<13?'Buenos días':h<20?'Buenas tardes':'Buenas noches';
+    const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+    const fecha=`${String(now.getDate()).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}.${now.getFullYear()}`;
+    const pend=RACHAS.filter(r=>!r.hoy).map(r=>r.label.toLowerCase());
+    const lista=pend.length>1 ? pend.slice(0,-1).join(', ')+' y '+pend[pend.length-1] : pend[0];
+    const hoyTxt=pend.length ? `Te ${pend.length>1?'faltan':'falta'} ${lista} para cerrar el día.` : 'Cerraste todas tus rachas de hoy.';
+    const mejor=RACHAS.reduce((a,b)=>b.dias>a.dias?b:a);
+    const esRecord=mejor.dias>=mejor.record;
+    const ingles=Math.round(INGLES.reduce((s,e)=>s+e.nivel,0)/INGLES.length);
+    const cursos=[['Inglés','Promedio de las cinco habilidades',ingles],
+      ...INSTRUMENTOS.map(i=>[i.nombre,`${i.horasAno} de ${i.metaAno} h del año`,Math.round(i.horasAno/i.metaAno*100)])];
+    const v=MAO_VIETNAM.slice(0,2);
+    const negocios=[
+      ['colegio','futuro','Corporación Futuro','Colegios · asistencia','92,1 %','ok','Al día'],
+      ['cancha','bosquemar','C.D. Bosquemar','Ocupación de canchas','74 %','ok','Al día'],
+      ['obra','construcc','Construcciones','Proyectos activos','4','wait','1 con atraso'],
+    ];
+    return `
+    <section class="ry-greeting">
+      ${ryMark(176,h)}
+      <div class="ry-greeting-day"><span>${DIAS[now.getDay()]}</span>${RY_LED}<span>${fecha}</span></div>
+      <h1 class="ry-ink">${saludo}, Gabriel.</h1>
+      <p>${hoyTxt}</p>
+      <span class="ry-note">Cifras de ejemplo · Compromisos sí es real</span>
+    </section>
 
-    <div class="card c-6 row-2">${cl('AGENDA · HOY','5 EVENTOS')}<div class="list">
-      ${li('08:30','Revisión consejo Corporación Futuro','Sala directorio · Colegio I','a')}
-      ${li('11:00','Inspección obra — Edificio Bosquemar','Construcciones','w')}
-      ${li('13:30','Almuerzo con arquitecto','Casa matriz','')}
-      ${li('16:00','Sesión de mezcla — single nuevo','Estudio','g')}
-      ${li('20:00','Lectura: Summa Theologiae','Bloque profundo','')}
-    </div></div>
-
-    <div class="card c-6 row-2">${cl('BALANCED SCORECARD','UNIDADES')}
-      ${prog('Corporación Futuro',82)}${prog('Centro Deportivo Bosquemar',64)}${prog('Construcciones',47)}${prog('Finanzas Personales',91)}${prog('Inglés (B2)',68)}${prog('Intérprete',55)}
+    <div class="ry-row">
+      <section class="card featured stack" style="flex:2 1 520px">
+        <div class="ry-head">${ryLabel('Patrimonio neto','finanzas','fin-pers')}${ryStatus(PATRIMONIO.delta,'ok')}</div>
+        ${ryFig(PATRIMONIO.total,'xl')}
+        ${ryLineChart(PATRIMONIO.serie, mesesAtras(12), 'Patrimonio neto de los últimos doce meses, al alza')}
+        <div class="ry-minis">${ryMini('Ingresos del mes',PATRIMONIO.ingresos)}${ryMini('Gastos del mes',PATRIMONIO.gastos)}${ryMini('Ahorro',PATRIMONIO.ahorro,true)}</div>
+      </section>
+      <section class="card stack" style="flex:1 1 320px">
+        ${ryLabel('Manos a la obra','personal','manos-obra')}
+        <div style="display:flex;align-items:center;gap:20px">
+          ${ryMedal(mejor.dias, esRecord?'Récord':'Racha')}
+          <span class="ry-body" style="font-size:16px">días seguidos de ${mejor.label.toLowerCase()}. ${esRecord?'Llegaste a tu récord.':`Tu récord es ${mejor.record}.`}</span>
+        </div>
+        <div class="stack" style="gap:10px;border-top:1px solid var(--outline-variant);padding-top:14px">
+          ${RACHAS.map(r=>ryDotRow(r.label,r.dias,14,r.hoy)).join('')}
+        </div>
+      </section>
     </div>
 
-    <div class="card c-4">${cl('TAREAS PRIORITARIAS','4/9')}<div class="list">
-      ${chk('Firmar contrato proveedor áridos',true,'P1')}${chk('Aprobar nómina colegios',true,'P1')}${chk('Master final track 03',false,'P2')}${chk('Llamar contador',false,'P2')}${chk('Guion video YouTube',false,'P3')}
-    </div></div>
+    ${rySec('Negocios',['negocios'])}
+    <section class="ry-grid-3">
+      ${negocios.map(n=>`<a class="card stack" href="#" onclick="go('${n[1]}');return false">
+        <div class="ry-head" style="align-items:flex-start">${ryGlyph(n[0],96)}${ryStatus(n[6],n[5])}</div>
+        <div><div class="ry-title">${n[2]}</div><div class="ry-small ry-muted">${ixOf(n[1])} · ${n[3]}</div></div>
+        ${ryFig(n[4],'lg')}
+      </a>`).join('')}
+    </section>
 
-    <div class="card c-4">${cl('HÁBITOS · RACHA','21 DÍAS')}<div style="margin:6px 0 14px">${heat(60)}</div>
-      <div class="kpi-row"><div class="kpi"><div class="k-val">94%</div><div class="k-lab">CONSTANCIA</div></div><div class="kpi"><div class="k-val">5</div><div class="k-lab">HÁBITOS</div></div><div class="kpi"><div class="k-val">21</div><div class="k-lab">RACHA</div></div></div>
+    ${rySec('Aprender y crear',['aprendizaje','creativo'])}
+    <div class="ry-row">
+      <section class="card stack" style="flex:3 1 480px">
+        ${ryLabel('Aprendizaje','aprendizaje')}
+        <h2 class="ry-headline ry-ink">Lo que estás estudiando.</h2>
+        <div>${cursos.map((c,i)=>`<div style="display:flex;align-items:center;gap:10px 18px;padding:12px 0;flex-wrap:wrap;${i?'border-top:1px solid var(--outline-variant)':''}">
+          <div style="flex:1 1 180px"><div style="font-weight:500">${c[0]}</div><div class="ry-small ry-muted">${c[1]}</div></div>
+          ${ryDotProgress(c[2])}${ryFig(c[2]+'%','sm',{mx:true,style:'width:48px;text-align:right;font-size:15px'})}
+        </div>`).join('')}</div>
+        <div class="ry-palabra"><span class="k">PALABRA DEL DÍA</span><span class="w">thorough</span><span class="p">/ˈθʌr.oʊ/ adj.</span><span class="s">Minucioso, hecho con cuidado y al detalle.</span></div>
+      </section>
+      <section class="card stack" style="flex:2 1 320px;justify-content:space-between">
+        ${ryLabel('Cuaderno · poesía','creativo','cuaderno')}
+        <figure style="margin:0"><blockquote class="quote" style="white-space:pre-line">Caminante, no hay camino,
+se hace camino al andar.</blockquote><figcaption class="quote-by">Antonio Machado · Proverbios y cantares</figcaption></figure>
+      </section>
     </div>
 
-    <div class="card c-4">${cl('ENFOQUE','SEMANA')}<div class="donut" style="position:relative">${donut(72,'DEEP WORK')}</div></div>
+    ${rySec(ixOf('equipo')+' · Equipo e instrumentos',['creativo'],['Ver inventario →','equipo'])}
+    <div class="ry-row">
+      <div style="flex:2 1 560px">${ryProduct(eqItem(EQUIPO[0]))}</div>
+      <div style="flex:1 1 260px">${ryProduct(EQUIPO[1])}</div>
+    </div>
 
-    <div class="card c-12">${cl('PENSAMIENTO DEL DÍA','FILOSOFÍA')}<div class="quote">“El que tiene un porqué para vivir puede soportar casi cualquier cómo.”<div class="quote-by">— FRIEDRICH NIETZSCHE · GUARDADO EN MENTE</div></div></div>
-  </div>`,
+    ${rySec('Compromisos y legado',['legado'])}
+    <div class="ry-row">
+      <section class="card" style="flex:1 1 380px">
+        <div class="ry-head" style="margin-bottom:10px">${ryLabel('No te olvides de Vietnam','legado','compromisos')}${ryFig(String(MAO_VIETNAM.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${v.length ? v.map((x,i)=>`<button type="button" class="ry-redline${i===0?' first':''}" onclick="maoDetail(${i})">
+          <span class="ry-redline-n" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
+          <span class="ry-redline-b"><span class="ry-redline-t">${x.decision||x.titulo||''}</span><span class="ry-redline-d">${[x.area,x.fecha].filter(Boolean).join(' · ')}</span></span>
+          ${ryStatus(x.firmeza==='ABSOLUTO'?'Absoluto':'Condicional', x.firmeza==='ABSOLUTO'?'firme':'neutral')}
+        </button>`).join('') : '<div class="dfield-empty">Sin registrar todavía</div>'}
+      </section>
+      <section class="card" style="flex:1 1 380px" role="list">
+        <div class="ry-head" style="margin-bottom:10px">${ryLabel('Testamento','legado','testamento')}${ryFig(TESTAMENTO.filter(t=>t.hecho).length+'/'+TESTAMENTO.length,'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${TESTAMENTO.map(t=>ryCheck(t.parte,t.estado,t.tone,t.hecho)).join('')}
+      </section>
+    </div>`;
+  },
 
   /* ---------------- FINANZAS PERSONALES ---------------- */
   'fin-pers':()=>`
@@ -1107,50 +1345,102 @@ const PAGES = {
     `;
   },
 
-  /* ---------------- CONFIGURACIÓN ---------------- */
-  configuracion:()=>{
-    const cur = getPalette();
-    const cards = PALETTES.map(p=>{
-      const active = cur===p.id;
-      return `<div class="card c-4" style="cursor:pointer${active?';--bc:var(--accent)':''}" onclick="setPalette('${p.id}')">
-        ${cl(p.name, active ? '● ACTIVA' : p.sub)}
-        <div style="display:flex;gap:5px;height:16px;margin:0 0 14px;">
-          <div style="flex:3;background:${p.bg};"></div>
-          <div style="flex:2;background:${p.sf};"></div>
-          <div style="flex:1;background:#f24a4a;"></div>
-        </div>
-        <div class="chips"><span class="chip${active?' on':''}">${p.bg}</span></div>
-      </div>`;
-    }).join('');
+  /* ---------------- CUADERNO ---------------- */
+  cuaderno:()=>`
+  ${head('Creativo','Cuaderno','Poemas, letras de canciones y artículos.',[btn('+ Escribir','accent')])}
+  <section class="card featured" style="padding:48px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px">
+    ${ryLabel('Lectura del día','creativo')}
+    <figure style="margin:0;max-width:640px"><blockquote class="quote" style="white-space:pre-line">Caminante, son tus huellas
+el camino y nada más;
+caminante, no hay camino,
+se hace camino al andar.</blockquote><figcaption class="quote-by" style="justify-content:center">Antonio Machado · Proverbios y cantares, XXIX</figcaption></figure>
+  </section>
+  <div class="ry-row" style="margin-top:var(--gap)">
+    <section class="card" style="flex:1 1 340px">
+      <div class="ry-head" style="margin-bottom:10px">${ryLabel('Tus textos','creativo')}${ryFig('0','sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+      ${[['pluma','[Título de tu poema]'],['nota','[Título de una letra]']].map(t=>`<div style="padding:16px 0;border-top:1px solid var(--outline-variant);display:flex;align-items:center;gap:14px">${ryGlyph(t[0],44)}<div style="flex:1;min-width:0"><div style="font-weight:500">${t[1]}</div><div class="ry-small ry-muted">Sin registrar todavía</div></div>${ryStatus('Borrador')}</div>`).join('')}
+    </section>
+    <article class="card stack" style="flex:2 1 520px;gap:18px">
+      <div class="ry-head">${ryLabel('Filosofía · artículo','aprendizaje','filosofia')}${ryStatus('Ejemplo')}</div>
+      <h2 class="ry-headline ry-ink">Lo que depende de mí.</h2>
+      <div class="ry-small ry-muted">Notas sobre los estoicos · 2 min de lectura</div>
+      <p class="ry-body">Los estoicos partían por una separación simple: hay cosas que dependen de uno y cosas que no. El juicio, la intención y el esfuerzo son propios; el resultado, la opinión ajena y la suerte, no.</p>
+      <p class="ry-body">Ordenar la vida desde ahí cambia la pregunta: ya no es qué me va a pasar, sino qué hago yo con lo que pasa.</p>
+    </article>
+  </div>`,
+
+  /* ---------------- EQUIPO ---------------- */
+  equipo:()=>{
+    const reg=EQUIPO.filter(e=>!e.nombre.startsWith('[')).length;
     return `
-      ${head('SISTEMA · CONFIG','Configuración','Elige la paleta de fondos. Persiste entre sesiones.',[])}
-      <div class="sec-title">PALETA DE COLOR</div>
-      <div class="grid palette-grid">${cards}</div>
-      <div class="sec-title">SISTEMA</div>
-      <div class="grid">
-        <div class="card c-4">${cl('MODO','INTERFAZ')}<div class="metric sm">Oscuro</div><div class="metric-sub">único modo · sin tema claro</div></div>
-        <div class="card c-4">${cl('BUILD','VERSIÓN')}<div class="metric sm">1.0</div><div class="metric-sub">Ryuzaki Intelligence System</div></div>
-        <div class="card c-4">${cl('IDIOMA','LOCALE')}<div class="metric sm">ES</div><div class="metric-sub">Español · Chile</div></div>
-      </div>
-      <div class="sec-title">SESIÓN</div>
-      <div class="grid">
-        <div class="card c-6">
-          ${cl('CUENTA','SESIÓN ACTIVA')}
-          <div id="cfg-correo" class="metric-sub" style="margin-bottom:16px">—</div>
-          <button class="btn" onclick="authSalir()">Cerrar sesión</button>
-        </div>
-        <div class="card c-6">
-          ${cl('TOUCH ID','ESTE DISPOSITIVO')}
-          <p style="font-size:12.5px;line-height:1.65;color:var(--muted);font-weight:300;margin:6px 0 16px">
-            ${hayPasskeys()
-              ? 'Registra tu huella para entrar sin escribir la contraseña. Queda guardada en este equipo y nunca sale de él.'
-              : 'Este navegador no soporta Touch ID. Prueba en Safari o Chrome sobre https.'}
-          </p>
-          <button class="btn accent" id="cfg-pk-btn" onclick="registrarPasskey()" ${hayPasskeys()?'':'disabled'}>Registrar este dispositivo</button>
-        </div>
-      </div>
-    `;
+    ${head('Creativo','Equipo e instrumentos','Todo lo que tienes, con sus detalles.',[btn('Exportar'),btn('+ Agregar equipo','accent')])}
+    <div class="ry-minis" style="margin-bottom:var(--gap)">${ryMini('Registrados',String(reg))}${ryMini('Por registrar',String(EQUIPO.length-reg))}${ryMini('Valor total','[—]')}</div>
+    <div style="margin-bottom:var(--gap)">${ryProduct({...eqItem(EQUIPO[0]),featured:true})}</div>
+    <section class="ry-grid-3">${EQUIPO.slice(1).map(e=>ryProduct(e)).join('')}</section>
+    ${rySec('Inventario',['creativo'])}
+    <section class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Equipo</th><th>Categoría</th><th class="num">Año</th><th class="num">Valor</th></tr></thead>
+      <tbody>${EQUIPO.map(e=>`<tr><td>${e.nombre}</td><td>${e.categoria}</td><td class="num">${e.anio&&e.anio.startsWith('[')?e.anio:'[—]'}</td><td class="num">${e.valor||'[—]'}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>${EQUIPO.length} equipos</td><td></td><td></td><td class="num">[—]</td></tr></tfoot>
+    </table></div></section>`;
   },
+
+  /* ---------------- TESTAMENTO ---------------- */
+  testamento:()=>`
+  ${head('Legado','Testamento','Lo que dejas ordenado, para tu familia.',[btn('Descargar borrador')])}
+  <div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('sello',40)}<span>Esto es tu borrador y tu lista de pendientes. No reemplaza al abogado ni al notario: la revisión con ellos es el último paso.</span></div>
+  <div class="ry-row">
+    <section class="card" style="flex:1 1 340px" role="list">
+      <div class="ry-head" style="margin-bottom:10px">${ryLabel('Partes','legado')}${ryFig(TESTAMENTO.filter(t=>t.hecho).length+'/'+TESTAMENTO.length,'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+      ${TESTAMENTO.map(t=>ryCheck(t.parte,t.estado,t.tone,t.hecho)).join('')}
+    </section>
+    <section class="card featured stack" style="flex:2 1 520px">
+      ${ryLabel('Herederos y bienes','legado','testamento')}
+      <h2 class="ry-headline ry-ink">Quién recibe qué.</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:2 1 240px"><label class="form-label" for="ts-bien">Bien</label><input id="ts-bien" class="form-input" placeholder="Ej. Participación en una propiedad"></div>
+        <div style="flex:1 1 180px"><label class="form-label" for="ts-quien">Para quién</label><input id="ts-quien" class="form-input" placeholder="Nombre del heredero"></div>
+      </div>
+      <div><label class="form-label" for="ts-instr">Instrucciones</label><textarea id="ts-instr" class="form-input form-textarea" placeholder="Qué quieres que pase con este bien y por qué."></textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;align-items:center"><span class="ry-small ry-muted" style="margin-right:auto">Todavía no se guarda: falta crear su tabla en la base.</span>${btn('+ Otro bien')}</div>
+    </section>
+  </div>
+  <section class="card stack" style="margin-top:var(--gap)">
+    ${ryLabel('Cuentas y claves de acceso','legado')}
+    <p class="ry-body">Las claves no se guardan aquí. Anota dónde están (por ejemplo, en tu gestor de contraseñas) y quién podrá abrirlas el día que haga falta.</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Cuenta</th><th>Dónde está la clave</th><th>Quién puede abrirla</th></tr></thead>
+      <tbody><tr><td>[Banco]</td><td>[Gestor de contraseñas]</td><td>[Nombre]</td></tr><tr><td>[Correo]</td><td>[Gestor de contraseñas]</td><td>[Nombre]</td></tr></tbody>
+      <tfoot><tr><td>2 por definir</td><td></td><td></td></tr></tfoot>
+    </table></div>
+  </section>`,
+
+  /* ---------------- CONFIGURACIÓN ---------------- */
+  configuracion:()=>`
+    ${head('Sistema','Configuración','Tu cuenta, tu acceso con Touch ID y cómo se ve Ryuzaki.',[])}
+    <div class="grid">
+      <div class="card c-4">${cl('MODO','INTERFAZ')}<div class="metric sm">Claro</div><div class="metric-sub">Único modo, desde el 25.11.2026</div></div>
+      <div class="card c-4">${cl('VERSIÓN','BUILD')}<div class="metric sm">${RYU_VERSION}</div><div class="metric-sub">Sistema de diseño Ryuzaki</div></div>
+      <div class="card c-4">${cl('IDIOMA','LOCALE')}<div class="metric sm">ES</div><div class="metric-sub">Español · Chile</div></div>
+    </div>
+    <div class="sec-title">SESIÓN</div>
+    <div class="grid">
+      <div class="card c-6">
+        ${cl('CUENTA','SESIÓN ACTIVA')}
+        <div id="cfg-correo" class="metric-sub" style="margin-bottom:16px">—</div>
+        <button class="btn" onclick="authSalir()">Cerrar sesión</button>
+      </div>
+      <div class="card c-6">
+        ${cl('TOUCH ID','ESTE DISPOSITIVO')}
+        <p style="font-size:14px;line-height:1.6;color:var(--ink-soft);font-weight:300;margin:6px 0 16px">
+          ${hayPasskeys()
+            ? 'Registra tu huella para entrar sin escribir la contraseña. Queda guardada en este equipo y nunca sale de él.'
+            : 'Este navegador no soporta Touch ID. Prueba en Safari o Chrome sobre https.'}
+        </p>
+        <button class="btn accent" id="cfg-pk-btn" onclick="registrarPasskey()" ${hayPasskeys()?'':'disabled'}>Registrar este dispositivo</button>
+      </div>
+    </div>
+  `,
 };
 
 /* ============================================================
@@ -1159,35 +1449,42 @@ const PAGES = {
 function findNav(id){ for(const n of NAV){ if(n.id===id) return n; if(n.children) for(const c of n.children) if(c.id===id) return c; } return null; }
 
 function buildNav(){
-  const nav = $('#nav'); let lastGroup=''; let ix=0;
+  const nav = $('#nav'); let lastGroup=null;
   NAV.forEach((n)=>{
-    if(n.group!==lastGroup){ nav.appendChild(el(`<div class="nav-sep">${n.group}</div>`)); lastGroup=n.group; }
-    ix++;
+    if(n.group && n.group!==lastGroup){
+      nav.appendChild(el(`<div class="nav-sep"><i style="background:${AREA[n.area]||AREA.sistema}"></i>${n.group}</div>`));
+      lastGroup=n.group;
+    }
     const hasKids = n.children && n.children.length;
-    const item = el(`<div class="nav-item ${hasKids?'has-kids':''}" data-nav="${n.id}"><span class="ni-ix">${String(ix).padStart(2,'0')}</span><span class="ni-label">${n.label}</span>${hasKids?'<span class="ni-caret">▸</span>':''}</div>`);
+    const item = el(`<div class="nav-item ${hasKids?'has-kids':''}" data-nav="${n.id}" role="link" tabindex="0"><span class="ni-ix">${NAV_META[n.id].ix}</span><span class="ni-label">${n.label}</span>${hasKids?'<span class="ni-caret">▸</span>':''}</div>`);
     nav.appendChild(item);
     let wrap=null;
     if(hasKids){
       wrap = el(`<div class="nav-children open"></div>`);
       n.children.forEach(c=>{
-        const ci = el(`<div class="nav-item child" data-nav="${c.id}"><span class="ni-dash">—</span><span class="ni-label">${c.label}</span></div>`);
+        const ci = el(`<div class="nav-item child" data-nav="${c.id}" role="link" tabindex="0"><span class="ni-dash">—</span><span class="ni-label">${c.label}</span></div>`);
         ci.addEventListener('click',e=>{ e.stopPropagation(); go(c.id); });
+        ci.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); go(c.id); } });
         wrap.appendChild(ci);
       });
       nav.appendChild(wrap);
       item.classList.add('open');
     }
     item.addEventListener('click',()=>{ go(n.id); if(hasKids && wrap){ item.classList.toggle('open'); wrap.classList.toggle('open'); } });
+    item.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); item.click(); } });
   });
 }
 
 function go(id){
   const page = PAGES[id]; if(!page) return;
   currentPage = id;
-  const meta = findNav(id);
+  const m = NAV_META[id]||{};
   document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));
-  $('#crumb-section').textContent = (meta?.label||id).toUpperCase();
-  const view = $('#view'); view.innerHTML = page(); view.classList.remove('fade'); void view.offsetWidth; view.classList.add('fade'); view.scrollTop = 0;
+  $('#crumb-section').innerHTML = `<b>${m.ix||''}</b> · ${m.label||id}`;
+  const view = $('#view');
+  view.innerHTML = `<div class="view-in fade" style="--area:${AREA[m.area]||AREA.sistema}">${page()}</div>`;
+  view.scrollTop = 0;
+  if(window.innerWidth<=820) $('.sidebar').classList.remove('open');
   if(id==='configuracion'){
     getDb()?.auth.getUser().then(({data})=>{
       const c=document.getElementById('cfg-correo');
@@ -1211,12 +1508,6 @@ function clock(){
   $('#ro-clock').textContent = now.toLocaleTimeString('es-CL',{hour12:false});
   $('#ro-date').textContent = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
 }
-let uptimeStart = Date.now();
-function uptime(){
-  const s = Math.floor((Date.now()-uptimeStart)/1000);
-  const h=String(Math.floor(s/3600)).padStart(2,'0'), m=String(Math.floor(s%3600/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
-  $('#sys-uptime').textContent = `${h}:${m}:${ss}`;
-}
 function ticker(){
   const items = [
     ['CLP/USD','$945,30','dn','-0,8%'],['UF','$38.402','up','+0,1%'],['IPSA','6.842','up','+1,2%'],
@@ -1237,7 +1528,7 @@ function typeWord(){
 }
 function boot(){
   const fill = $('#boot-fill'), status=$('#boot-status');
-  const steps = ['INICIANDO SISTEMA…','CARGANDO MÓDULOS…','SINCRONIZANDO DATOS…','RYUZAKI ONLINE'];
+  const steps = ['Iniciando sistema…','Cargando módulos…','Sincronizando datos…','Ryuzaki en línea'];
   typeWord();
   let p=0, si=0;
   const t = setInterval(()=>{
@@ -1261,5 +1552,4 @@ $('#settings-btn').addEventListener('click',()=>go('configuracion'));
 $('#logout-btn').addEventListener('click',authSalir);
 boot();
 clock(); setInterval(clock,1000);
-uptime(); setInterval(uptime,1000);
 ticker();

@@ -2,79 +2,77 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RYUZAKI — Intelligence System</title>
-  <script>try{var _p=localStorage.getItem('ryu-palette');if(_p&&_p!=='default')document.documentElement.setAttribute('data-palette',_p);}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#eceef2" />
+  <title>RYUZAKI — Sistema de vida</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Doto:wght@900&family=Noto+Sans+JP:wght@700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- BOOT SCREEN -->
+  <!-- ARRANQUE -->
   <div id="boot" class="boot">
     <div class="boot-inner">
       <div class="boot-mark">
         <svg class="ry-mark" viewBox="0 0 48 48" fill="none" aria-label="Ryuzaki">
           <path class="cm" d="M7 14V7H14 M34 7H41V14 M7 34V41H14 M41 34V41H34"/>
-          <rect class="gl" x="16" y="12" width="6.2" height="22" rx="1"/>
-          <rect class="gl" x="16" y="27.8" width="15.5" height="6.2" rx="1"/>
-          <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5" rx="1"/>
+          <rect class="gl" x="16" y="12" width="6.2" height="22"/>
+          <rect class="gl" x="16" y="27.8" width="15.5" height="6.2"/>
+          <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5"/>
         </svg>
       </div>
       <div class="boot-word"><span id="boot-type"></span><i class="wm-caret"></i></div>
-      <div class="boot-sub"><b>強</b> · INTELLIGENCE SYSTEM</div>
+      <div class="boot-sub"><b>強</b> · Sistema de vida</div>
       <div class="boot-bar"><span id="boot-fill"></span></div>
-      <div class="boot-status" id="boot-status">INICIANDO SISTEMA…</div>
+      <div class="boot-status" id="boot-status">Iniciando sistema…</div>
     </div>
   </div>
 
   <div class="dotgrid"></div>
-  <div class="noise"></div>
 
   <div class="app" id="app">
-    <!-- SIDEBAR -->
+    <!-- MENÚ -->
     <aside class="sidebar">
       <div class="logo" data-nav="dashboard">
         <div class="logo-mark">
           <svg class="ry-mark" viewBox="0 0 48 48" fill="none" aria-label="Ryuzaki">
             <path class="cm" d="M7 14V7H14 M34 7H41V14 M7 34V41H14 M41 34V41H34"/>
-            <rect class="gl" x="16" y="12" width="6.2" height="22" rx="1"/>
-            <rect class="gl" x="16" y="27.8" width="15.5" height="6.2" rx="1"/>
-            <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5" rx="1"/>
+            <rect class="gl" x="16" y="12" width="6.2" height="22"/>
+            <rect class="gl" x="16" y="27.8" width="15.5" height="6.2"/>
+            <rect class="cr" x="34.5" y="26.5" width="6.2" height="7.5"/>
           </svg>
         </div>
         <div class="logo-text">
-          <div class="logo-word">RYUZAKI<i class="wm-caret"></i></div>
-          <div class="logo-sub"><b>強</b> · INTELLIGENCE SYSTEM</div>
+          <div class="logo-word">RYUZAKI</div>
+          <div class="logo-sub"><b>強</b> · Sistema de vida</div>
         </div>
       </div>
 
-      <nav class="nav" id="nav"></nav>
-
-      <div class="sidebar-foot">
-        <div class="syscard">
-          <div class="syscard-row"><span>CPU MENTAL</span><b id="sys-cpu">62%</b></div>
-          <div class="syscard-bar"><i style="width:62%"></i></div>
-          <div class="syscard-row"><span>FOCO</span><b id="sys-focus">ALTO</b></div>
-          <div class="syscard-row"><span>UPTIME</span><b id="sys-uptime">—</b></div>
-        </div>
-      </div>
+      <nav class="nav" id="nav" aria-label="Secciones"></nav>
     </aside>
 
-    <!-- MAIN -->
+    <!-- CONTENIDO -->
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="menu-toggle" id="menu-toggle" aria-label="menu">☰</button>
-          <div class="crumb"><span id="crumb-section">DASHBOARD</span></div>
+          <button class="menu-toggle" id="menu-toggle" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M4 7h16 M4 12h16 M4 17h16"/></svg>
+          </button>
+          <div class="crumb" id="crumb-section">01 · Hoy</div>
         </div>
         <div class="topbar-right">
           <div class="readout"><label>CLP/USD</label><span id="ro-usd">$ 945,30</span></div>
-          <div class="readout"><label>PUERTO VARAS</label><span id="ro-weather">8° ☁</span></div>
+          <div class="readout"><label>Puerto Varas</label><span id="ro-weather">8° nublado</span></div>
           <div class="readout time"><label id="ro-date">—</label><span id="ro-clock">--:--:--</span></div>
-          <button class="theme-toggle" id="settings-btn" aria-label="configuración">⚙</button>
-          <button class="theme-toggle" id="logout-btn" aria-label="cerrar sesión" title="Cerrar sesión">⏻</button>
+          <div class="topbar-btns">
+            <button class="theme-toggle" id="settings-btn" aria-label="Configuración" title="Configuración">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path d="M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1"/></svg>
+            </button>
+            <button class="theme-toggle" id="logout-btn" aria-label="Cerrar sesión" title="Cerrar sesión">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+            </button>
+          </div>
         </div>
       </header>
 

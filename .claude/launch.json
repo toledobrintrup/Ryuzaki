@@ -4,9 +4,8 @@
     {
       "name": "preview",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["/private/tmp/claude-501/-Users-gabrieltoledobrintrup-Documents-GitHub-Ryuzaki/e286ddfa-4eab-4e8a-8e66-51675a82dc48/scratchpad/server.py"],
-      "port": 4399,
-      "autoPort": false
+      "runtimeArgs": ["-m", "http.server", "4321", "--bind", "127.0.0.1", "--directory", "preview"],
+      "port": 4321
     }
   ]
 }
