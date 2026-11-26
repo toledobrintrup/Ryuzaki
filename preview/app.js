@@ -44,7 +44,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V26';
+const RYU_VERSION = 'V27';
+/* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
+const RYU_FECHA = '26.11.2026 14:32';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -1420,7 +1422,7 @@ se hace camino al andar.</blockquote><figcaption class="quote-by" style="justify
     ${head('Sistema','Configuración','Tu cuenta, tu acceso con Touch ID y cómo se ve Ryuzaki.',[])}
     <div class="grid">
       <div class="card c-4">${cl('MODO','INTERFAZ')}<div class="metric sm">Claro</div><div class="metric-sub">Único modo, desde el 25.11.2026</div></div>
-      <div class="card c-4">${cl('VERSIÓN','BUILD')}<div class="metric sm">${RYU_VERSION}</div><div class="metric-sub">Sistema de diseño Ryuzaki</div></div>
+      <div class="card c-4">${cl('VERSIÓN','BUILD')}<div class="metric sm">${RYU_VERSION}</div><div class="metric-sub">Publicada el ${RYU_FECHA}</div></div>
       <div class="card c-4">${cl('IDIOMA','LOCALE')}<div class="metric sm">ES</div><div class="metric-sub">Español · Chile</div></div>
     </div>
     <div class="sec-title">SESIÓN</div>
@@ -1543,7 +1545,10 @@ function boot(){
 /* ============================================================
    INIT
    ============================================================ */
-$('#ryu-ver').textContent = RYU_VERSION;
+/* Con un index.html viejo en caché estas piezas pueden no existir: nunca botar la app por eso */
+{ const v=$('#ro-ver'), f=$('#ro-ver-fecha');
+  if(v) v.textContent = RYU_VERSION;
+  if(f) f.textContent = RYU_FECHA.slice(0,5)+' '+RYU_FECHA.slice(11); }
 buildNav();
 go('dashboard');
 arrancarSesion(); // muestra la pantalla de acceso o entra si hay sesión
