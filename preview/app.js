@@ -44,9 +44,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V28';
+const RYU_VERSION = 'V29';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '26.11.2026 20:19';
+const RYU_FECHA = '26.11.2026 20:28';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -1462,7 +1462,7 @@ function buildNav(){
     nav.appendChild(item);
     let wrap=null;
     if(hasKids){
-      wrap = el(`<div class="nav-children open"></div>`);
+      wrap = el(`<div class="nav-children"></div>`);
       n.children.forEach(c=>{
         const ci = el(`<div class="nav-item child" data-nav="${c.id}" role="link" tabindex="0"><span class="ni-dash">—</span><span class="ni-label">${c.label}</span></div>`);
         ci.addEventListener('click',e=>{ e.stopPropagation(); go(c.id); });
@@ -1470,11 +1470,17 @@ function buildNav(){
         wrap.appendChild(ci);
       });
       nav.appendChild(wrap);
-      item.classList.add('open');
     }
-    item.addEventListener('click',()=>{ go(n.id); if(hasKids && wrap){ item.classList.toggle('open'); wrap.classList.toggle('open'); } });
+    item.addEventListener('click',()=>{ go(n.id); if(hasKids && wrap){ item.classList.toggle('open'); wrap.classList.toggle('open'); setTimeout(navFade,320); } });
     item.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); item.click(); } });
   });
+}
+
+/* El menú avisa con un degradado cuando queda más arriba o abajo */
+function navFade(){
+  const n=$('#nav'); if(!n) return;
+  n.classList.toggle('mas-arriba', n.scrollTop>2);
+  n.classList.toggle('mas-abajo', n.scrollTop+n.clientHeight < n.scrollHeight-2);
 }
 
 function go(id){
@@ -1482,6 +1488,9 @@ function go(id){
   currentPage = id;
   const m = NAV_META[id]||{};
   document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));
+  /* si la sección vive dentro de un grupo (Intérprete), ese grupo se abre */
+  document.querySelectorAll('.nav-children').forEach(w=>{ if(w.querySelector('.nav-item.active')){ w.classList.add('open'); w.previousElementSibling?.classList.add('open'); } });
+  setTimeout(navFade,320);
   $('#crumb-section').innerHTML = `<b>${m.ix||''}</b> · ${m.label||id}`;
   const view = $('#view');
   view.innerHTML = `<div class="view-in fade" style="--area:${AREA[m.area]||AREA.sistema}">${page()}</div>`;
@@ -1550,6 +1559,8 @@ function boot(){
   if(v) v.textContent = RYU_VERSION;
   if(f) f.textContent = RYU_FECHA.slice(0,5)+' '+RYU_FECHA.slice(11); }
 buildNav();
+$('#nav').addEventListener('scroll', navFade, { passive:true });
+window.addEventListener('resize', navFade);
 go('dashboard');
 arrancarSesion(); // muestra la pantalla de acceso o entra si hay sesión
 document.querySelector('.logo').addEventListener('click',()=>go('dashboard'));

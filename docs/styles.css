@@ -89,9 +89,9 @@ body::before{ top:-260px; right:-180px; width:820px; height:700px; background:va
 body::after { top:-300px; left:18%; width:760px; height:620px; background:var(--luz-azul); }
 ::selection{ background:var(--rojo); color:#fff; }
 
-*::-webkit-scrollbar{ width:10px; height:10px; }
-*::-webkit-scrollbar-track{ background:transparent; }
-*::-webkit-scrollbar-thumb{ background:rgba(18,20,23,.16); border-radius:20px; border:3px solid transparent; background-clip:padding-box; }
+/* sin barras de desplazamiento: se desplaza igual con trackpad, rueda o dedo */
+*{ scrollbar-width:none; }
+*::-webkit-scrollbar{ display:none; width:0; height:0; }
 
 @keyframes blink{ 0%,48%{opacity:1} 49%,100%{opacity:0} }
 @keyframes ryHalo{ 0%,100%{opacity:.08} 50%{opacity:.22} }
@@ -141,7 +141,7 @@ body::after { top:-300px; left:18%; width:760px; height:620px; background:var(--
    ESTRUCTURA
    ============================================================ */
 .app{ position:relative; z-index:1; display:grid; grid-template-columns:256px 1fr; height:100vh; height:100dvh; }
-.sidebar{ display:flex; flex-direction:column; padding:28px 18px; gap:26px; background:rgba(255,255,255,.42); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); border-right:1px solid rgba(255,255,255,.75); box-shadow:inset -1px 0 0 rgba(18,20,23,.05); min-height:0; }
+.sidebar{ display:flex; flex-direction:column; padding:24px 18px 16px; gap:18px; background:rgba(255,255,255,.42); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); border-right:1px solid rgba(255,255,255,.75); box-shadow:inset -1px 0 0 rgba(18,20,23,.05); min-height:0; }
 
 /* logo del menú */
 .logo{ display:flex; align-items:center; gap:13px; cursor:pointer; padding:4px 6px; }
@@ -153,10 +153,14 @@ body::after { top:-300px; left:18%; width:760px; height:620px; background:var(--
 .logo-sub{ font-family:var(--font-mono); font-size:10px; color:var(--ink-muted); letter-spacing:.14em; text-transform:uppercase; }
 
 /* menú */
-.nav{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:1px; padding-right:4px; min-height:0; font-size:14px; }
-.nav-sep{ display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:10px; letter-spacing:.2em; color:var(--ink-muted); padding:18px 12px 8px; text-transform:uppercase; }
+.nav{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:0; min-height:0; font-size:14px; padding:2px 0 12px; }
+/* 3) degradado que avisa que hay más menú arriba o abajo */
+.nav.mas-abajo{ -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 56px),transparent); mask-image:linear-gradient(to bottom,#000 calc(100% - 56px),transparent); }
+.nav.mas-arriba{ -webkit-mask-image:linear-gradient(to bottom,transparent,#000 40px); mask-image:linear-gradient(to bottom,transparent,#000 40px); }
+.nav.mas-arriba.mas-abajo{ -webkit-mask-image:linear-gradient(to bottom,transparent,#000 40px,#000 calc(100% - 56px),transparent); mask-image:linear-gradient(to bottom,transparent,#000 40px,#000 calc(100% - 56px),transparent); }
+.nav-sep{ display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:10px; letter-spacing:.2em; color:var(--ink-muted); padding:12px 12px 5px; text-transform:uppercase; }
 .nav-sep i{ width:7px; height:7px; display:inline-block; flex:none; }
-.nav-item{ display:flex; align-items:center; gap:12px; padding:9px 12px; cursor:pointer; color:var(--ink-soft); position:relative; transition:background .16s ease, color .16s ease; }
+.nav-item{ display:flex; align-items:center; gap:12px; padding:6px 12px; cursor:pointer; color:var(--ink-soft); position:relative; transition:background .16s ease, color .16s ease; }
 .nav-item .ni-ix{ font-family:var(--font-mono); font-size:10px; color:var(--ink-muted); width:16px; flex:none; }
 .nav-item .ni-label{ flex:1; }
 .nav-item .ni-caret{ font-size:9px; color:var(--ink-faint); transition:transform .2s ease; }
