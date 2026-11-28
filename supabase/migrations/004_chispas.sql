@@ -2,7 +2,7 @@
 -- Una chispa es lo que te voló la cabeza al aprender algo: un video, una lectura,
 -- una conversación. Se conecta con lo que ya sabías y puede volverse obra en un L
 -- (un episodio, una canción, un artículo).
--- Sin correr todavía: pegar en el SQL Editor de Supabase y darle Run.
+-- Corrida el 28-nov-2026
 
 CREATE TABLE IF NOT EXISTS chispas (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
