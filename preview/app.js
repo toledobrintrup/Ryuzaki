@@ -2,51 +2,206 @@
    RYUZAKI — app.js  (prototype / preview)
    ============================================================ */
 
-/* ---------- menú: secciones agrupadas por área de la vida ---------- */
-const NAV = [
-  { id:'dashboard',     label:'Hoy' },
-  { id:'fin-pers',      label:'Finanzas personales',   group:'Finanzas',    area:'finanzas' },
-  { id:'finanzas',      label:'Finanzas de negocios',  group:'Finanzas',    area:'finanzas' },
-  { id:'manos-obra',    label:'Manos a la obra',       group:'Personal',    area:'personal' },
-  { id:'futuro',        label:'Corporación Futuro',    group:'Negocios',    area:'negocios' },
-  { id:'bosquemar',     label:'C.D. Bosquemar',        group:'Negocios',    area:'negocios' },
-  { id:'construcc',     label:'Construcciones',        group:'Negocios',    area:'negocios' },
-  { id:'musica',        label:'Creación musical',      group:'Creativo',    area:'creativo' },
-  { id:'mix',           label:'Mix / Mastering',       group:'Creativo',    area:'creativo' },
-  { id:'contenido',     label:'Creación de contenido', group:'Creativo',    area:'creativo' },
-  { id:'cuaderno',      label:'Cuaderno',              group:'Creativo',    area:'creativo' },
-  { id:'equipo',        label:'Equipo',                group:'Creativo',    area:'creativo' },
-  { id:'ingles',        label:'Inglés',                group:'Aprendizaje', area:'aprendizaje' },
-  { id:'interprete',    label:'Intérprete',            group:'Aprendizaje', area:'aprendizaje', children:[
-      { id:'bajo',     label:'Bajo' },
-      { id:'piano',    label:'Piano' },
-      { id:'guitarra', label:'Guitarra' },
-  ]},
-  { id:'filosofia',     label:'Filosofía / Teología',  group:'Aprendizaje', area:'aprendizaje' },
-  { id:'compromisos',   label:'Compromisos',           group:'Legado',      area:'legado' },
-  { id:'testamento',    label:'Testamento',            group:'Legado',      area:'legado' },
-  { id:'configuracion', label:'Configuración',         group:'Sistema',     area:'sistema' },
+/* ============================================================
+   LA PLANTA · seis habitaciones
+   01 Hoy (la nota del anciano) · 02 La U · 03 Los L · 04 Salud · 05 Legado · 06 Guarida
+   Las secciones antiguas siguen vivas dentro de una habitación (OCULTAS):
+   se llega a ellas desde su L o su facultad, no desde el menú.
+   ============================================================ */
+
+/* Los L: cada versión de ti con su obra.
+   acervo = lo que ya existe (dato tuyo) · paso = sugerencia del anciano, se cambia contigo
+   propuesta = nombre que sugirió el anciano y falta que confirmes */
+const LS = [
+  { id:'l-compositor', nombre:'L-Compositor', grupo:'Crear', glyph:'nota', escena:true,
+    mision:'Componer y arreglar: que lo que suena en tu cabeza quede escrito y grabado.',
+    acervo:[['Piezas de piano guardadas','≈ 70'],['Arreglos de coro para la iglesia','≈ 20']],
+    obras:['Pieza terminada','Arreglo','Grabación'],
+    paso:'Catalogar las piezas guardadas: nombre, año y en qué estado está cada una.',
+    tablero:['Taller de composición','musica'] },
+  { id:'l-pianista', nombre:'L-Pianista', grupo:'Crear', glyph:'teclado',
+    mision:'Tocar lo tuyo y lo que amas, hasta poder grabarlo.',
+    acervo:[['Piano clásico y popular','4 años'],['También tocas','Bajo, guitarra y teclados']],
+    obras:['Pieza grabada','Repertorio de memoria'],
+    paso:'Elegir tres piezas, tuyas o ajenas, para tener siempre en los dedos.',
+    tablero:['Práctica de piano','piano'] },
+  { id:'l-productor', nombre:'L-Productor', grupo:'Crear', glyph:'perilla', propuesta:true,
+    mision:'Grabar, mezclar y masterizar en tu propio estudio.',
+    acervo:[['Estudio de grabación','Propio']],
+    obras:['Mezcla','Máster'],
+    paso:'Registrar el equipo del estudio en la Guarida, pieza por pieza.',
+    tablero:['Mix y mastering','mix'] },
+  { id:'l-radiocrea', nombre:'L-Radio Crea', grupo:'Crear', glyph:'micro', escena:true,
+    mision:'Hablar de la Biblia, la Iglesia y la esencia de la religión, con profundidad y entretenimiento.',
+    acervo:[['Temporada en curso','T4'],['Canal','YouTube · @RadioCrea']],
+    obras:['Episodio','Corto'],
+    paso:'Llevar a la próxima grabación una chispa de la U.',
+    enlace:['Abrir el canal','https://www.youtube.com/@RadioCrea'],
+    tablero:['Contenido','contenido'] },
+  { id:'l-filosofo', nombre:'L-Filósofo', grupo:'Pensar', glyph:'libro', escena:true,
+    mision:'Pensar a fondo y dejarlo escrito o dicho.',
+    acervo:[['De cabecera','Aquino, Agustín, Juan Pablo II'],['Corrientes','Existencialismo y estoicismo']],
+    obras:['Ensayo','Episodio','Clase'],
+    paso:'Armar la U antes de decidir el magíster de la UAI. Las becas cierran el 18.12.',
+    tablero:['Facultad de Filosofía y Teología','filosofia'] },
+  { id:'l-teologo', nombre:'L-Teólogo', grupo:'Pensar', glyph:'cruz',
+    mision:'Estudiar la fe con rigor y llevarla a Radio Crea.',
+    acervo:[],
+    obras:['Ensayo','Episodio'],
+    paso:'Anotar el tema teológico que más vuelve en tus conversaciones.',
+    tablero:['Facultad de Filosofía y Teología','filosofia'] },
+  { id:'l-matematico', nombre:'L-Matemático', grupo:'Pensar', glyph:'pi',
+    mision:'Aprender matemáticas a fondo, desde los fundamentos.',
+    acervo:[],
+    obras:['Módulo aprobado','Demostración escrita'],
+    paso:'Decidir si la U basta o si tomas el módulo MST124 de la Open University.',
+    tablero:['Facultad de Matemáticas','matematicas'] },
+  { id:'l-escritor', nombre:'L-Escritor', grupo:'Pensar', glyph:'pluma', propuesta:true,
+    mision:'Escribir lo que piensas y lo que sientes: artículos, poemas y letras.',
+    acervo:[],
+    obras:['Artículo','Poema','Letra'],
+    paso:'Convertir una chispa en tu primer artículo.',
+    tablero:['Cuaderno','cuaderno'] },
+  { id:'l-sostenedor', nombre:'L-Sostenedor', grupo:'Millonario', glyph:'colegio', propuesta:true,
+    mision:'Sostener los dos colegios de la Corporación Futuro.',
+    acervo:[['Colegios','2']],
+    obras:['Año escolar cerrado','Proyecto educativo'],
+    paso:'Definir contigo qué es un buen año para los colegios.',
+    tablero:['Corporación Futuro','futuro'] },
+  { id:'l-bosquemar', nombre:'L-Bosquemar', grupo:'Millonario', glyph:'cancha', escena:true, propuesta:true,
+    mision:'El centro deportivo: pádel, tenis, fútbol y sus socios.',
+    acervo:[['Canchas techadas en obra','3 de 40 × 20 m']],
+    obras:['Cancha inaugurada','Temporada'],
+    paso:'Seguir la obra de las tres canchas techadas.',
+    tablero:['C.D. Bosquemar','bosquemar'] },
+  { id:'l-constructor', nombre:'L-Constructor', grupo:'Millonario', glyph:'obra', propuesta:true,
+    mision:'Proyectos inmobiliarios y obras.',
+    acervo:[],
+    obras:['Obra entregada','Proyecto aprobado'],
+    paso:'Definir contigo qué proyectos entran aquí.',
+    tablero:['Construcciones','construcc'] },
+  { id:'l-inversionista', nombre:'L-Inversionista', grupo:'Millonario', glyph:'grafico', propuesta:true,
+    mision:'Tu patrimonio y el de tus negocios, bajo control.',
+    acervo:[],
+    obras:['Inversión hecha','Meta de patrimonio'],
+    paso:'Conectar tus cifras reales: hoy el tablero es un ejemplo.',
+    tablero:['Finanzas personales','fin-pers'], tablero2:['Finanzas de negocios','finanzas'] },
 ];
-/* color de cada área (ver styles.css) */
-const AREA = {
-  finanzas:'var(--area-finanzas)', personal:'var(--area-personal)', negocios:'var(--area-negocios)',
-  creativo:'var(--area-creativo)', aprendizaje:'var(--area-aprendizaje)', legado:'var(--rojo)', sistema:'var(--ink-faint)',
+const L_GRUPOS = [['Crear','ele'],['Pensar','ele'],['Millonario','negocios']];
+
+/* las facultades de la U */
+const FACULTADES = [
+  { id:'filosofia',   nombre:'Filosofía y Teología',   glyph:'libro', ruta:'filosofia',
+    lineas:'Aquino, Agustín y Juan Pablo II · existencialismo y estoicismo · filosofía contemporánea' },
+  { id:'idiomas',     nombre:'Idiomas',                glyph:'habla', ruta:'ingles',
+    lineas:'Inglés' },
+  { id:'musica',      nombre:'Música',                 glyph:'nota',  ruta:'fac-musica',
+    lineas:'Armonía tonal y moderna · contrapunto · composición · arreglo · piano, bajo y guitarra',
+    desc:'La música se estudia de por vida. Estas cátedras no se aprueban: se profundizan.',
+    ramos:['Armonía tonal','Armonía moderna','Contrapunto','Composición','Arreglo','Instrumentos: piano, bajo y guitarra'],
+    ls:['l-compositor','l-pianista','l-productor'], practica:['Práctica de instrumentos','interprete'] },
+  { id:'matematicas', nombre:'Matemáticas',            glyph:'pi',    ruta:'matematicas',
+    lineas:'A fondo, desde los fundamentos', desc:'A fondo, desde los fundamentos. De aquí sale L-Matemático.' },
+  { id:'historia',    nombre:'Historia y Geopolítica', glyph:'globo', ruta:'historia',
+    lineas:'Historia, geopolítica y economía', desc:'Historia y geopolítica, sin apuro. La economía también vive aquí, porque se cruza con la geopolítica.' },
+];
+
+/* convenios: programas de afuera que la U podría usar. Fechas revisadas el 28.11.2026 */
+const CONVENIOS = [
+  { id:'uai', inst:'Universidad Adolfo Ibáñez', prog:'Magíster en Filosofía Contemporánea', fac:'filosofia',
+    fechas:[['Cierre de becas','2026-12-18'],['Inicio de clases','2027-03-23']],
+    nota:'Programa completo de magíster.' },
+  { id:'ou', inst:'The Open University · Reino Unido', prog:'MST124 · Essential Mathematics 1', fac:'matematicas',
+    fechas:[['Cierre de inscripción','2027-01-12'],['Inicio','2027-01-30']],
+    nota:'Se puede tomar como módulo suelto, sin entrar al grado completo (BSc Mathematics, Q31). Precio en Inglaterra: £2.044; desde Chile hay que revisarlo en la página del módulo.' },
+];
+/* fechas del mundo: no son cercos tuyos, son plazos de afuera. El anciano solo avisa */
+const FECHAS_MUNDO = [
+  { iso:'2026-12-18', txt:n=> n===0 ? 'Hoy cierran las becas de la UAI. Tu regla: primero la U, después la matrícula.'
+                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para que cierren las becas de la UAI. Tu regla: primero la U, después la matrícula.` },
+  { iso:'2027-01-12', txt:n=> n===0 ? 'Hoy cierra la inscripción del MST124 de la Open University, si la U lo pide.'
+                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para inscribirte en el MST124 de la Open University, si la U lo pide.` },
+];
+
+/* el menú: seis habitaciones. Solo la habitación en que estás muestra sus piezas */
+const ROOMS = [
+  { id:'dashboard', label:'Hoy',     area:'hoy' },
+  { id:'u',         label:'La U',    area:'u', kids:[
+      { id:'chispas',    label:'Chispas' },
+      { id:'facultades', label:'Facultades' },
+      { id:'convenios',  label:'Convenios' },
+  ]},
+  { id:'ele',       label:'Los L',   area:'ele', kids:
+      L_GRUPOS.flatMap(([g,a])=>[{ sub:g, area:a }, ...LS.filter(l=>l.grupo===g).map(l=>({ id:l.id, label:l.nombre }))]) },
+  { id:'salud',     label:'Salud',   area:'salud', kids:[
+      { id:'manos-obra', label:'Mediciones' },
+  ]},
+  { id:'legado',    label:'Legado',  area:'legado', kids:[
+      { id:'compromisos', label:'Compromisos' },
+      { id:'testamento',  label:'Testamento' },
+  ]},
+  { id:'guarida',   label:'Guarida', area:'guarida', kids:[
+      { id:'equipo',     label:'Equipo' },
+      { id:'biblioteca', label:'Biblioteca' },
+      { id:'discos',     label:'Discos' },
+  ]},
+];
+/* secciones que no van en el menú: viven dentro de su pieza (parent) */
+const OCULTAS = {
+  filosofia:    { parent:'facultades',      label:'Filosofía y Teología' },
+  ingles:       { parent:'facultades',      label:'Idiomas' },
+  'fac-musica': { parent:'facultades',      label:'Música' },
+  interprete:   { parent:'facultades',      label:'Música · Práctica' },
+  bajo:         { parent:'facultades',      label:'Música · Bajo' },
+  piano:        { parent:'facultades',      label:'Música · Piano' },
+  guitarra:     { parent:'facultades',      label:'Música · Guitarra' },
+  matematicas:  { parent:'facultades',      label:'Matemáticas' },
+  historia:     { parent:'facultades',      label:'Historia y Geopolítica' },
+  musica:       { parent:'l-compositor',    label:'Taller' },
+  mix:          { parent:'l-productor',     label:'Mix y mastering' },
+  contenido:    { parent:'l-radiocrea',     label:'Contenido' },
+  cuaderno:     { parent:'l-escritor',      label:'Cuaderno' },
+  futuro:       { parent:'l-sostenedor',    label:'Corporación Futuro' },
+  bosquemar:    { parent:'l-bosquemar',     label:'C.D. Bosquemar' },
+  construcc:    { parent:'l-constructor',   label:'Construcciones' },
+  'fin-pers':   { parent:'l-inversionista', label:'Finanzas personales' },
+  finanzas:     { parent:'l-inversionista', label:'Finanzas de negocios' },
+  configuracion:{ label:'Configuración', area:'sistema' },
 };
-/* número índice fijo de cada sección (01 Hoy, 02…), su nombre y su área */
+/* tableros que todavía muestran cifras de ejemplo: llevan aviso arriba */
+const EJEMPLO = new Set(['fin-pers','finanzas','futuro','bosquemar','construcc','musica','mix','contenido',
+  'ingles','interprete','bajo','piano','guitarra','filosofia','manos-obra']);
+
+/* color de cada habitación (ver styles.css). Los demás son de las secciones antiguas */
+const AREA = {
+  hoy:'var(--led)', u:'var(--area-aprendizaje)', ele:'var(--area-creativo)', salud:'var(--area-finanzas)',
+  legado:'var(--rojo)', guarida:'var(--area-personal)',
+  finanzas:'var(--area-finanzas)', personal:'var(--area-personal)', negocios:'var(--area-negocios)',
+  creativo:'var(--area-creativo)', aprendizaje:'var(--area-aprendizaje)', sistema:'var(--ink-faint)',
+};
+/* índice de cada sección: número de su habitación, nombre, color, habitación y miga de pan */
 const NAV_META = {};
 (function(){
-  let ix=0;
-  NAV.forEach(n=>{
-    ix++; const k=String(ix).padStart(2,'0');
-    NAV_META[n.id]={ ix:k, label:n.label, area:n.area };
-    (n.children||[]).forEach(c=>{ NAV_META[c.id]={ ix:k, label:n.label+' · '+c.label, area:n.area }; });
+  ROOMS.forEach((r,i)=>{
+    const ix=String(i+1).padStart(2,'0');
+    NAV_META[r.id]={ ix, label:r.label, area:r.area, room:r.id, crumb:r.label };
+    let area=r.area;
+    (r.kids||[]).forEach(k=>{
+      if(k.sub){ area=k.area||r.area; return; }
+      NAV_META[k.id]={ ix, label:k.label, area, room:r.id, crumb:r.label+' · '+k.label };
+    });
+  });
+  Object.entries(OCULTAS).forEach(([id,o])=>{
+    const p=NAV_META[o.parent]||{};
+    NAV_META[id]={ ix:p.ix||'', label:o.label, area:o.area||p.area||'sistema', room:p.room||null,
+                   parent:o.parent, crumb:(p.crumb?p.crumb+' · ':'')+o.label };
   });
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V29';
+const RYU_VERSION = 'V30';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '26.11.2026 20:28';
+const RYU_FECHA = '28.11.2026 20:33';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -144,6 +299,20 @@ const GLYPHS = {
   nota:   ['......####.','......#..#.','......#..#.','......#..#.','......#..#.','..####...#.','.#####.###.','.#####.###.','..###......'],
   pluma:  ['........##.','.......###.','......###..','.....###...','....###....','...###.....','..##.......','.r.........','r..........'],
   sello:  ['...#####...','..#.....#..','.#..###..#.','.#.#.r.#.#.','.#..###..#.','..#.....#..','...#####...','....#.#....','...##.##...'],
+  /* las seis habitaciones y los L */
+  L:      ['...........','...#.......','...#.......','...#.......','...#.......','...#....r..','...#####r..','...........','...........'],
+  chispa: ['.....#.....','.#...#...#.','..#..#..#..','....###....','####.r.####','....###....','..#..#..#..','.#...#...#.','.....#.....'],
+  corazon:['.###...###.','#####.#####','###########','#####r#####','.#########.','..#######..','...#####...','....###....','.....#.....'],
+  guarida:['.....#.....','...#####...','.#########.','..#.....#..','..#..r..#..','..#.....#..','..#.###.#..','..#.#.#.#..','###########'],
+  disco:  ['...#####...','.##.....##.','.#..###..#.','#..#...#..#','#..#.r.#..#','#..#...#..#','.#..###..#.','.##.....##.','...#####...'],
+  micro:  ['....###....','...#####...','...##r##...','...#####...','.#..###..#.','..#.....#..','...#####...','.....#.....','...#####...'],
+  teclado:['...........','###########','#.##.###.##','#.##.###.##','#.##.###.##','#.#.#.#.#.#','#.#.#.#r#.#','#.#.#.#.#.#','###########'],
+  perilla:['.#...#...#.','.#...#..###','.#...#...#.','###..#...#.','.#...#...#.','.#..#r#..#.','.#...#...#.','.#...#...#.','.#...#...#.'],
+  grafico:['#..........','#........r.','#.......#..','#...#..#...','#..#.#.#...','#.#...#....','##.........','#..........','###########'],
+  cruz:   ['.....#.....','.....#.....','..###r###..','.....#.....','.....#.....','.....#.....','.....#.....','.....#.....','...#####...'],
+  pi:     ['...........','.#########.','...#...#...','...#...#...','...#...#...','...#...#...','...#...#...','..#....##r.','...........'],
+  globo:  ['...#####...','..#..#..#..','.#...#...#.','.#########.','.#..r#...#.','.#########.','.#...#...#.','..#..#..#..','...#####...'],
+  habla:  ['###########','#.........#','#.##.###..#','#.........#','#.###.##r.#','#.........#','###########','..##.......','.#.........'],
 };
 function ryGuitarDots(){
   const inside=(x,y)=>{
@@ -172,12 +341,14 @@ function ryGlyph(name, size=96, label){
 
 /* el logo vivo: la L de puntos dentro del anillo de las 24 horas del día */
 const L_PAT = ['gg.......gg','g.........g','...#.......','...#.......','...#.......','...#.......','...#....r..','...#####r..','g.........g','gg.......gg'];
+/* tus horas de oro: de 23:00 a 04:00. Van en ámbar en el anillo */
+const HORAS_ORO = [23,0,1,2,3];
 function ryMark(size=176, hour=new Date().getHours()){
   const id='ryg'+(++ryUid), glow=`filter="url(#${id})"`;
-  let s=`<svg class="ry-dsvg" width="${size}" height="${size}" viewBox="0 0 200 200" role="img" aria-label="Ryuzaki · van ${hour} de 24 horas del día"><defs><filter id="${id}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  let s=`<svg class="ry-dsvg" width="${size}" height="${size}" viewBox="0 0 200 200" role="img" aria-label="Ryuzaki · van ${hour} de 24 horas del día; las horas de oro van de 23 a 04"><defs><filter id="${id}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
   for(let i=0;i<24;i++){
-    const a=(-90+i*15)*Math.PI/180, now=i===hour;
-    s+=`<circle cx="${(100+88*Math.cos(a)).toFixed(1)}" cy="${(100+88*Math.sin(a)).toFixed(1)}" r="${now?5:3.6}" class="${i<hour?'d-ink':now?'d-led':'d-off'}" ${now?glow:''}/>`;
+    const a=(-90+i*15)*Math.PI/180, now=i===hour, oro=HORAS_ORO.includes(i);
+    s+=`<circle cx="${(100+88*Math.cos(a)).toFixed(1)}" cy="${(100+88*Math.sin(a)).toFixed(1)}" r="${now?5:oro?4.2:3.6}" class="${now?'d-led':oro?'d-oro':i<hour?'d-ink':'d-off'}" ${now?glow:''}/>`;
   }
   L_PAT.forEach((row,r)=>row.split('').forEach((ch,c)=>{
     s+=`<circle cx="${50+c*10}" cy="${55+r*10}" r="3.4" class="${ch==='#'?'d-ink':ch==='r'?'d-led bl':ch==='g'?'d-grey':'d-ghost'}" ${ch==='r'?glow:''}/>`;
@@ -479,10 +650,12 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
-  const { error }=await maoLoad();
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad()]);
   go(currentPage||'dashboard');
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
-  if(error) showToast('No se pudieron cargar tus datos: '+error);
+  if(rm.error) showToast('No se pudieron cargar tus datos: '+rm.error);
+  // Si falta la tabla de chispas no es un error: la U lo avisa en su página
+  else if(rc.error && CHISPAS_ESTADO!=='sin-tabla') showToast('No se pudieron cargar las chispas: '+rc.error);
 }
 async function authSalir(){
   try{ await getDb()?.auth.signOut(); }catch(e){}
@@ -780,102 +953,42 @@ async function submitMaoEntry(){
    ============================================================ */
 const PAGES = {
 
-  /* ---------------- HOY ---------------- */
+  /* ---------------- HOY · la nota del anciano ---------------- */
   dashboard:()=>{
     const now=new Date(), h=now.getHours();
-    const saludo = h<6?'Buenas noches':h<13?'Buenos días':h<20?'Buenas tardes':'Buenas noches';
+    const oro = HORAS_ORO.includes(h);
+    const saludo = (h>=5&&h<13)?'Buenos días':(h>=13&&h<20)?'Buenas tardes':'Buenas noches';
     const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
     const fecha=`${String(now.getDate()).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}.${now.getFullYear()}`;
-    const pend=RACHAS.filter(r=>!r.hoy).map(r=>r.label.toLowerCase());
-    const lista=pend.length>1 ? pend.slice(0,-1).join(', ')+' y '+pend[pend.length-1] : pend[0];
-    const hoyTxt=pend.length ? `Te ${pend.length>1?'faltan':'falta'} ${lista} para cerrar el día.` : 'Cerraste todas tus rachas de hoy.';
-    const mejor=RACHAS.reduce((a,b)=>b.dias>a.dias?b:a);
-    const esRecord=mejor.dias>=mejor.record;
-    const ingles=Math.round(INGLES.reduce((s,e)=>s+e.nivel,0)/INGLES.length);
-    const cursos=[['Inglés','Promedio de las cinco habilidades',ingles],
-      ...INSTRUMENTOS.map(i=>[i.nombre,`${i.horasAno} de ${i.metaAno} h del año`,Math.round(i.horasAno/i.metaAno*100)])];
-    const v=MAO_VIETNAM.slice(0,2);
-    const negocios=[
-      ['colegio','futuro','Corporación Futuro','Colegios · asistencia','92,1 %','ok','Al día'],
-      ['cancha','bosquemar','C.D. Bosquemar','Ocupación de canchas','74 %','ok','Al día'],
-      ['obra','construcc','Construcciones','Proyectos activos','4','wait','1 con atraso'],
-    ];
     return `
     <section class="ry-greeting">
       ${ryMark(176,h)}
       <div class="ry-greeting-day"><span>${DIAS[now.getDay()]}</span>${RY_LED}<span>${fecha}</span></div>
       <h1 class="ry-ink">${saludo}, Gabriel.</h1>
-      <p>${hoyTxt}</p>
-      <span class="ry-note">Cifras de ejemplo · Compromisos sí es real</span>
+      <p class="ry-anciano">${notaDelAnciano()}</p>
+      ${oro?'<span class="ry-note oro">Horas de oro · La guarida está abierta</span>':''}
     </section>
 
-    <div class="ry-row">
-      <section class="card featured stack" style="flex:2 1 520px">
-        <div class="ry-head">${ryLabel('Patrimonio neto','finanzas','fin-pers')}${ryStatus(PATRIMONIO.delta,'ok')}</div>
-        ${ryFig(PATRIMONIO.total,'xl')}
-        ${ryLineChart(PATRIMONIO.serie, mesesAtras(12), 'Patrimonio neto de los últimos doce meses, al alza')}
-        <div class="ry-minis">${ryMini('Ingresos del mes',PATRIMONIO.ingresos)}${ryMini('Gastos del mes',PATRIMONIO.gastos)}${ryMini('Ahorro',PATRIMONIO.ahorro,true)}</div>
+    ${rySec('En escena',['ele'],['Todos los L →','ele'])}
+    <section class="ry-grid-4">${LS.filter(l=>l.escena).map(l=>lCard(l,{hoy:true})).join('')}</section>
+
+    <div class="ry-row" style="margin-top:var(--gap)">
+      <section class="card featured stack" style="flex:3 1 460px">
+        <div class="ry-head">${ryLabel('Una chispa','u')}<a class="ry-link" href="#" onclick="go('chispas');return false">Todas las chispas →</a></div>
+        ${chispaForm('hc-')}
       </section>
-      <section class="card stack" style="flex:1 1 320px">
-        ${ryLabel('Manos a la obra','personal','manos-obra')}
-        <div style="display:flex;align-items:center;gap:20px">
-          ${ryMedal(mejor.dias, esRecord?'Récord':'Racha')}
-          <span class="ry-body" style="font-size:16px">días seguidos de ${mejor.label.toLowerCase()}. ${esRecord?'Llegaste a tu récord.':`Tu récord es ${mejor.record}.`}</span>
-        </div>
-        <div class="stack" style="gap:10px;border-top:1px solid var(--outline-variant);padding-top:14px">
-          ${RACHAS.map(r=>ryDotRow(r.label,r.dias,14,r.hoy)).join('')}
-        </div>
+      <section class="card stack" style="flex:2 1 320px">
+        ${ryLabel('La pista del día','hoy')}
+        ${pistaDelDia()}
       </section>
     </div>
 
-    ${rySec('Negocios',['negocios'])}
-    <section class="ry-grid-3">
-      ${negocios.map(n=>`<a class="card stack" href="#" onclick="go('${n[1]}');return false">
-        <div class="ry-head" style="align-items:flex-start">${ryGlyph(n[0],96)}${ryStatus(n[6],n[5])}</div>
-        <div><div class="ry-title">${n[2]}</div><div class="ry-small ry-muted">${ixOf(n[1])} · ${n[3]}</div></div>
-        ${ryFig(n[4],'lg')}
-      </a>`).join('')}
-    </section>
-
-    ${rySec('Aprender y crear',['aprendizaje','creativo'])}
-    <div class="ry-row">
-      <section class="card stack" style="flex:3 1 480px">
-        ${ryLabel('Aprendizaje','aprendizaje')}
-        <h2 class="ry-headline ry-ink">Lo que estás estudiando.</h2>
-        <div>${cursos.map((c,i)=>`<div style="display:flex;align-items:center;gap:10px 18px;padding:12px 0;flex-wrap:wrap;${i?'border-top:1px solid var(--outline-variant)':''}">
-          <div style="flex:1 1 180px"><div style="font-weight:500">${c[0]}</div><div class="ry-small ry-muted">${c[1]}</div></div>
-          ${ryDotProgress(c[2])}${ryFig(c[2]+'%','sm',{mx:true,style:'width:48px;text-align:right;font-size:15px'})}
-        </div>`).join('')}</div>
-        <div class="ry-palabra"><span class="k">PALABRA DEL DÍA</span><span class="w">thorough</span><span class="p">/ˈθʌr.oʊ/ adj.</span><span class="s">Minucioso, hecho con cuidado y al detalle.</span></div>
-      </section>
-      <section class="card stack" style="flex:2 1 320px;justify-content:space-between">
-        ${ryLabel('Cuaderno · poesía','creativo','cuaderno')}
-        <figure style="margin:0"><blockquote class="quote" style="white-space:pre-line">Caminante, no hay camino,
-se hace camino al andar.</blockquote><figcaption class="quote-by">Antonio Machado · Proverbios y cantares</figcaption></figure>
-      </section>
+    <div class="ry-row" style="margin-top:var(--gap)">
+      ${medicionDelDia()}
+      <section class="card stack" style="flex:1 1 300px;justify-content:space-between">${cierreDelDia()}</section>
     </div>
 
-    ${rySec(ixOf('equipo')+' · Equipo e instrumentos',['creativo'],['Ver inventario →','equipo'])}
-    <div class="ry-row">
-      <div style="flex:2 1 560px">${ryProduct(eqItem(EQUIPO[0]))}</div>
-      <div style="flex:1 1 260px">${ryProduct(EQUIPO[1])}</div>
-    </div>
-
-    ${rySec('Compromisos y legado',['legado'])}
-    <div class="ry-row">
-      <section class="card" style="flex:1 1 380px">
-        <div class="ry-head" style="margin-bottom:10px">${ryLabel('No te olvides de Vietnam','legado','compromisos')}${ryFig(String(MAO_VIETNAM.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
-        ${v.length ? v.map((x,i)=>`<button type="button" class="ry-redline${i===0?' first':''}" onclick="maoDetail(${i})">
-          <span class="ry-redline-n" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
-          <span class="ry-redline-b"><span class="ry-redline-t">${x.decision||x.titulo||''}</span><span class="ry-redline-d">${[x.area,x.fecha].filter(Boolean).join(' · ')}</span></span>
-          ${ryStatus(x.firmeza==='ABSOLUTO'?'Absoluto':'Condicional', x.firmeza==='ABSOLUTO'?'firme':'neutral')}
-        </button>`).join('') : '<div class="dfield-empty">Sin registrar todavía</div>'}
-      </section>
-      <section class="card" style="flex:1 1 380px" role="list">
-        <div class="ry-head" style="margin-bottom:10px">${ryLabel('Testamento','legado','testamento')}${ryFig(TESTAMENTO.filter(t=>t.hecho).length+'/'+TESTAMENTO.length,'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
-        ${TESTAMENTO.map(t=>ryCheck(t.parte,t.estado,t.tone,t.hecho)).join('')}
-      </section>
-    </div>`;
+    <div class="ry-quiet">${sq('salud')}<span class="k">Salud</span><span class="t">Medicamentos, horas y exámenes sin registrar. Apple Health y Oura sin conectar.</span><a href="#" onclick="go('salud');return false">Abrir →</a></div>`;
   },
 
   /* ---------------- FINANZAS PERSONALES ---------------- */
@@ -1349,7 +1462,7 @@ se hace camino al andar.</blockquote><figcaption class="quote-by">Antonio Machad
 
   /* ---------------- CUADERNO ---------------- */
   cuaderno:()=>`
-  ${head('Creativo','Cuaderno','Poemas, letras de canciones y artículos.',[btn('+ Escribir','accent')])}
+  ${head('L-Escritor','Cuaderno','Poemas, letras de canciones y artículos.',[btn('+ Escribir','accent')])}
   <section class="card featured" style="padding:48px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px">
     ${ryLabel('Lectura del día','creativo')}
     <figure style="margin:0;max-width:640px"><blockquote class="quote" style="white-space:pre-line">Caminante, son tus huellas
@@ -1375,7 +1488,7 @@ se hace camino al andar.</blockquote><figcaption class="quote-by" style="justify
   equipo:()=>{
     const reg=EQUIPO.filter(e=>!e.nombre.startsWith('[')).length;
     return `
-    ${head('Creativo','Equipo e instrumentos','Todo lo que tienes, con sus detalles.',[btn('Exportar'),btn('+ Agregar equipo','accent')])}
+    ${head('Guarida','Equipo e instrumentos','Todo lo que tienes, con sus detalles.',[btn('Exportar'),btn('+ Agregar equipo','accent')])}
     <div class="ry-minis" style="margin-bottom:var(--gap)">${ryMini('Registrados',String(reg))}${ryMini('Por registrar',String(EQUIPO.length-reg))}${ryMini('Valor total','[—]')}</div>
     <div style="margin-bottom:var(--gap)">${ryProduct({...eqItem(EQUIPO[0]),featured:true})}</div>
     <section class="ry-grid-3">${EQUIPO.slice(1).map(e=>ryProduct(e)).join('')}</section>
@@ -1446,33 +1559,485 @@ se hace camino al andar.</blockquote><figcaption class="quote-by" style="justify
 };
 
 /* ============================================================
+   LA U · CHISPAS
+   Una chispa = lo que te voló la cabeza. Vive en la tabla `chispas`
+   (supabase/migrations/004_chispas.sql). Sin sesión no se lee ni se guarda nada.
+   ============================================================ */
+let CHISPAS = [];
+let CHISPAS_ESTADO = RYU_DEMO ? 'demo' : 'sin-cargar';   // demo · sin-cargar · ok · sin-tabla · error
+let CHISPAS_ERR = '';
+let chispaPreset = {};
+const DESTINOS = ['Episodio de Radio Crea','Canción','Artículo','Poema','Pieza de piano','Clase'];
+const CHISPA_ESTADOS = { viva:['Viva','neutral'], cosechada:['Cosechada','wait'], obra:['Obra','vivo'] };
+
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const recorte = (s,n) => { s=String(s||''); return s.length>n ? s.slice(0,n-1).trimEnd()+'…' : s; };
+const fechaCorta = iso => { const [y,m,d]=iso.slice(0,10).split('-'); return `${d}.${m}.${y}`; };
+function diasHasta(iso){ const hoy=new Date(); hoy.setHours(0,0,0,0); const [y,m,d]=iso.split('-').map(Number); return Math.round((new Date(y,m-1,d)-hoy)/86400000); }
+function diaDelAnio(){ const n=new Date(), i=new Date(n.getFullYear(),0,0); return Math.floor((n-i)/86400000); }
+const lById = id => LS.find(l=>l.id===id);
+const facById = id => FACULTADES.find(f=>f.id===id);
+const listaY = a => a.length>1 ? a.slice(0,-1).join(', ')+' y '+a[a.length-1] : (a[0]||'');
+const lsDe = f => f.ls ? f.ls.map(lById) : LS.filter(l=>l.tablero&&l.tablero[1]===f.ruta);
+const chispasDe = lid => CHISPAS.filter(c=>c.l_id===lid);
+/* el "L-" va en rojo, como la L del logo */
+const lName = n => n.startsWith('L-') ? `<span class="l-pre">L-</span>${n.slice(2)}` : n;
+
+function esSinTabla(e){ return e?.code==='42P01' || e?.code==='PGRST205' || /does not exist|could not find the table/i.test(e?.message||''); }
+async function chispasLoad(){
+  const db=getDb(); if(!db){ CHISPAS_ESTADO='error'; CHISPAS_ERR='La librería de Supabase no cargó'; return { error:CHISPAS_ERR }; }
+  const { data, error } = await db.from('chispas').select('*').order('created_at',{ ascending:false });
+  // supabase-js no lanza: el error viene en el resultado
+  if(error){ console.error('chispasLoad:',error); CHISPAS_ESTADO=esSinTabla(error)?'sin-tabla':'error'; CHISPAS_ERR=error.message; return { error:error.message }; }
+  CHISPAS=data||[]; CHISPAS_ESTADO='ok'; return {};
+}
+function chispaAviso(){
+  if(CHISPAS_ESTADO==='demo')      return 'Modo demo: queda solo en esta pestaña.';
+  if(CHISPAS_ESTADO==='sin-tabla') return 'Falta crear su tabla en Supabase. Todavía no se guarda.';
+  if(CHISPAS_ESTADO==='error')     return 'No se pudo leer la base: '+esc(CHISPAS_ERR);
+  return 'Se guarda en tu base. Solo tú la ves.';
+}
+function chispasAvisoCard(){
+  if(CHISPAS_ESTADO==='sin-tabla') return `<div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('chispa',36)}<span>Falta un paso para guardar chispas: crear su tabla en Supabase. El SQL está en <b>supabase/migrations/004_chispas.sql</b>.</span></div>`;
+  if(CHISPAS_ESTADO==='error')     return `<div class="ry-aviso due" style="margin-bottom:var(--gap)">${ryGlyph('chispa',36)}<span>No se pudieron leer las chispas: ${esc(CHISPAS_ERR)}</span></div>`;
+  return '';
+}
+
+/* el anciano escucha: dos chispas se tocan si comparten palabras con peso */
+const STOP = new Set(('porque sobre entre desde hasta donde cuando como estos estas todos todas pero tambien mucho mucha muchos muchas '+
+  'tiene tengo tienen puede pueden solo cada otra otro otros otras mismo misma algo nada siempre nunca porque ahora antes despues '+
+  'video videos libro hablar dice decir hacer hecho sobre gente cosas cosa manera forma quiero quiere sería seria estaba estoy').split(' '));
+function palabras(t){
+  const out=new Map();
+  (String(t||'').match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{5,}/g)||[]).forEach(w=>{
+    const k=w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    if(!STOP.has(k) && !out.has(k)) out.set(k,w.toLowerCase());
+  });
+  return out;
+}
+function ecos(c){
+  const p=palabras(c.texto+' '+(c.conexion||''));
+  return CHISPAS.filter(o=>o!==c).map(o=>{
+    const q=palabras(o.texto+' '+(o.conexion||''));
+    return { o, com:[...p.keys()].filter(k=>q.has(k)).map(k=>p.get(k)) };
+  }).filter(x=>x.com.length).sort((a,b)=>b.com.length-a.com.length).slice(0,2);
+}
+function palabraQueSeRepite(){
+  const cuenta=new Map();
+  CHISPAS.forEach(c=>palabras(c.texto+' '+(c.conexion||'')).forEach((w,k)=>{ const x=cuenta.get(k)||{w,n:0}; x.n++; cuenta.set(k,x); }));
+  const top=[...cuenta.values()].sort((a,b)=>b.n-a.n)[0];
+  return top && top.n>=2 ? top : null;
+}
+
+function chispaForm(pre, o={}){
+  const full=!!o.full, L=o.l||'', F=o.fac||'';
+  return `<form class="stack" style="gap:14px" onsubmit="guardarChispa('${pre}');return false" novalidate>
+    <div><label class="form-label" for="${pre}texto">¿Qué te voló la cabeza?</label>
+      <textarea id="${pre}texto" class="form-input form-textarea" placeholder="Dila como te salga. En el iPhone puedes dictarla con el micrófono del teclado."></textarea></div>
+    <div class="ry-form-row">
+      <div style="flex:2 1 220px"><label class="form-label" for="${pre}fuente">De dónde salió</label><input id="${pre}fuente" class="form-input" placeholder="Un video, un libro, una conversación"></div>
+      ${full?`<div style="flex:1 1 180px"><label class="form-label" for="${pre}facultad">Facultad</label><select id="${pre}facultad" class="form-input"><option value="">Sin facultad</option>${FACULTADES.map(f=>`<option value="${f.id}"${F===f.id?' selected':''}>${f.nombre}</option>`).join('')}</select></div>`:''}
+    </div>
+    ${full?`<div><label class="form-label" for="${pre}conexion">Con qué se conecta de lo que ya sabías</label><textarea id="${pre}conexion" class="form-input form-textarea" style="min-height:64px" placeholder="Esto me recordó a…"></textarea></div>
+    <div><span class="form-label">Podría volverse</span><div class="chips" id="${pre}destino">${DESTINOS.map(d=>`<button type="button" class="ry-toggle" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.classList.toggle('on'))">${d}</button>`).join('')}</div></div>
+    <div><label class="form-label" for="${pre}l">Para qué L</label><select id="${pre}l" class="form-input"><option value="">Todavía no sé</option>${LS.map(l=>`<option value="${l.id}"${L===l.id?' selected':''}>${l.nombre}</option>`).join('')}</select></div>`:''}
+    <div class="ry-form-foot"><span class="ry-small ry-muted">${chispaAviso()}</span><button type="submit" class="btn accent" id="${pre}btn">Guardar chispa</button></div>
+  </form>`;
+}
+async function guardarChispa(pre){
+  const g=id=>document.getElementById(pre+id)?.value?.trim()||'';
+  const texto=g('texto'), ti=document.getElementById(pre+'texto');
+  if(!texto){ if(ti){ ti.style.boxShadow='0 0 0 1.5px var(--rojo)'; ti.focus(); } return; }
+  const destino=[...document.querySelectorAll('#'+pre+'destino .ry-toggle.on')].map(b=>b.textContent).join(', ');
+  const row={ texto, fuente:g('fuente')||null, conexion:g('conexion')||null, destino:destino||null,
+              facultad:g('facultad')||null, l_id:g('l')||null, estado:'viva' };
+  if(CHISPAS_ESTADO==='demo'){
+    CHISPAS.unshift({ ...row, id:'demo-'+Date.now(), created_at:new Date().toISOString() });
+    rerender(); showToast('Modo demo: la chispa queda solo en esta pestaña'); return;
+  }
+  if(CHISPAS_ESTADO==='sin-tabla'){ showToast('Falta crear la tabla de chispas en Supabase'); return; }
+  const db=getDb(); if(!db){ showToast('La librería de Supabase no cargó'); return; }
+  const b=document.getElementById(pre+'btn'); if(b){ b.disabled=true; b.textContent='Guardando…'; }
+  const { data, error } = await db.from('chispas').insert(row).select('*').single();
+  if(error){
+    console.error('guardarChispa:',error);
+    if(esSinTabla(error)) CHISPAS_ESTADO='sin-tabla';
+    if(b){ b.disabled=false; b.textContent='Guardar chispa'; }
+    showToast('No se guardó: '+error.message); return;
+  }
+  CHISPAS.unshift(data); CHISPAS_ESTADO='ok';
+  rerender(); showToast('Chispa guardada');
+}
+async function chispaEstado(id, estado){
+  const c=CHISPAS.find(x=>String(x.id)===String(id)); if(!c) return;
+  if(CHISPAS_ESTADO!=='demo'){
+    const { error }=await getDb().from('chispas').update({ estado }).eq('id',c.id);
+    if(error){ console.error('chispaEstado:',error); showToast('No se guardó: '+error.message); return; }
+  }
+  c.estado=estado; rerender();
+  showToast(estado==='obra'?'Ya es obra':'Cosechada');
+}
+/* soltar = borrar. Pide un segundo clic, sin culpa */
+async function chispaSoltar(id, b){
+  if(b.dataset.ok!=='1'){
+    b.dataset.ok='1'; b.textContent='¿Seguro?'; b.classList.add('accent');
+    setTimeout(()=>{ if(b.isConnected){ b.dataset.ok=''; b.textContent='Soltar'; b.classList.remove('accent'); } },4000);
+    return;
+  }
+  if(CHISPAS_ESTADO!=='demo'){
+    const { error }=await getDb().from('chispas').delete().eq('id',id);
+    if(error){ console.error('chispaSoltar:',error); showToast('No se pudo soltar: '+error.message); return; }
+  }
+  CHISPAS=CHISPAS.filter(c=>String(c.id)!==String(id)); rerender(); showToast('Chispa soltada');
+}
+function nuevaChispaPara(lid, fac){
+  chispaPreset={ l:lid||'', fac:fac||'' }; go('chispas');
+  setTimeout(()=>document.getElementById('ch-texto')?.focus(),80);
+}
+function chispaItem(c, o={}){
+  const l=lById(c.l_id), f=facById(c.facultad), est=CHISPA_ESTADOS[c.estado]||CHISPA_ESTADOS.viva, ec=ecos(c);
+  const meta=[c.created_at?fechaCorta(c.created_at):'', c.fuente&&esc(c.fuente), f&&f.nombre, l&&l.nombre, c.destino&&esc(c.destino)].filter(Boolean);
+  const acc = !o.acciones ? '' : (
+    (c.estado==='viva'?`<button type="button" class="btn sm" onclick="chispaEstado('${c.id}','cosechada')">Cosechar</button>`:'')+
+    (c.estado==='cosechada'?`<button type="button" class="btn sm" onclick="chispaEstado('${c.id}','obra')">Ya es obra</button>`:'')+
+    `<button type="button" class="btn sm ghost" onclick="chispaSoltar('${c.id}',this)">Soltar</button>`);
+  return `<div class="ry-chispa">
+    <div class="ry-chispa-b">
+      <div class="ry-chispa-t">${esc(c.texto)}</div>
+      ${c.conexion?`<div class="ry-chispa-c"><b>Conexión</b>${esc(c.conexion)}</div>`:''}
+      ${meta.length?`<div class="ry-chispa-m">${meta.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
+      ${ec.length?`<div class="ry-chispa-eco">${RY_LED}<span>Se toca con ${ec.map(e=>`«${esc(recorte(e.o.texto,46))}»`).join(' y ')} · ${esc(ec[0].com.slice(0,3).join(', '))}</span></div>`:''}
+    </div>
+    <div class="ry-chispa-acc">${ryStatus(est[0],est[1])}${acc}</div>
+  </div>`;
+}
+
+/* ---------- piezas de las habitaciones ---------- */
+function emptyState(t, d){ return `<div class="ry-empty"><b>${t}</b><span>${d}</span></div>`; }
+function roomHead(glyph, title, desc, actions=[], tag='Habitación'){
+  const m=NAV_META[currentPage]||{};
+  return `<div class="view-head room-head fade"><div class="view-title"><span class="vt-tag"><i style="background:${AREA[m.area]||AREA.sistema}"></i>${m.ix} · ${tag}</span><h1>${title}</h1><p>${desc}</p>${actions.length?`<div class="view-actions">${actions.join('')}</div>`:''}</div><div class="room-glyph" aria-hidden="true">${ryGlyph(glyph,128)}</div></div>`;
+}
+function lCard(l, o={}){
+  const ch=chispasDe(l.id), obras=ch.filter(c=>c.estado==='obra').length, vivas=ch.length-obras;
+  const top = o.hoy ? `<span class="ry-lgrupo">${l.grupo}</span>` : (l.escena?ryStatus('En escena','vivo'):ryStatus('En la guarida'));
+  return `<a class="card ry-lcard" href="#" onclick="go('${l.id}');return false">
+    <div class="ry-head" style="align-items:flex-start">${ryGlyph(l.glyph,60)}${top}</div>
+    <div class="ry-lname">${lName(l.nombre)}</div>
+    <div class="ry-lpaso">${o.hoy?'<span class="k">Próximo paso</span>':''}${esc(l.paso)}</div>
+    <div class="ry-lfoot"><span>${obras} ${obras===1?'obra':'obras'} · ${vivas} ${vivas===1?'chispa':'chispas'}</span><span class="arr">→</span></div>
+  </a>`;
+}
+function facCard(f){
+  const n=CHISPAS.filter(c=>c.facultad===f.id).length;
+  return `<a class="card ry-fac" href="#" onclick="go('${f.ruta}');return false">
+    ${ryGlyph(f.glyph,52)}
+    <div class="ry-fac-n">${f.nombre}</div>
+    <div class="ry-small ry-muted" style="flex:1">${f.lineas}</div>
+    <div class="ry-lfoot"><span>${n} ${n===1?'chispa':'chispas'}</span><span class="arr">→</span></div>
+  </a>`;
+}
+function convCard(c, corto){
+  return `<section class="card stack">
+    <div class="ry-head">${ryLabel(c.inst,'u')}${ryStatus('Por decidir','wait')}</div>
+    <div class="ry-title" style="font-size:22px;font-weight:600;letter-spacing:-.02em">${c.prog}</div>
+    <div class="ry-specs">${c.fechas.map(f=>{ const n=diasHasta(f[1]);
+      return `<div><span>${f[0]}</span><span>${fechaCorta(f[1])}${n>=0?` <em class="ry-dias">${n===0?'hoy':n===1?'mañana':`en ${n} días`}</em>`:' <em class="ry-dias pasado">pasó</em>'}</span></div>`; }).join('')}</div>
+    ${corto?'':`<p class="ry-small ry-soft" style="margin:0;line-height:1.6">${c.nota}</p>`}
+  </section>`;
+}
+function notaDelAnciano(){
+  const d=diaDelAnio();
+  const prox=FECHAS_MUNDO.map(f=>({ ...f, n:diasHasta(f.iso) })).filter(f=>f.n>=0).sort((a,b)=>a.n-b.n)[0];
+  if(prox && (prox.n<=7 || (prox.n<=30 && d%2===0))) return prox.txt(prox.n);
+  const vivas=CHISPAS.filter(c=>c.estado==='viva').length;
+  if(vivas>=3 && d%3!==0) return `Tienes ${vivas} chispas vivas. Alguna ya está pidiendo volverse obra.`;
+  const A=['Nada urgente. Buen día para que algo te vuele la cabeza.',
+           'Lo que aprendas hoy puede ser el episodio de mañana.',
+           'Una de las setenta piezas espera nombre.',
+           'Hoy no hay nada que medir. Hay algo que hacer bien.',
+           'Lo que no se anota se lo lleva la noche. Una chispa basta.'];
+  return A[d%A.length];
+}
+function pistaDelDia(){
+  const n=CHISPAS.length;
+  if(n<3){
+    let dots=''; for(let i=0;i<3;i++) dots+=`<i class="ry-dot${i<n?' on':''}"></i>`;
+    return `<p class="ry-body" style="font-size:16px;margin:0">Todavía no hay pista. Con tres chispas, el anciano empieza a ver lo que se repite sin que lo notes.</p>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:auto"><span class="ry-dots lg">${dots}</span><span class="ry-small ry-muted">${n} de 3 chispas</span></div>`;
+  }
+  const top=palabraQueSeRepite();
+  if(!top) return `<p class="ry-body" style="font-size:16px;margin:0">Tus chispas todavía no se tocan entre sí. Eso también es una pista: estás abriendo frentes.</p>`;
+  return `<div class="ry-pista"><span class="w ry-ink">${esc(top.w)}</span><span class="ry-small ry-muted">aparece en ${top.n} de tus ${n} chispas</span></div>
+    <p class="ry-body" style="font-size:16px;margin:0">Algo te está diciendo. ¿Episodio, canción o artículo?</p>`;
+}
+function medicionDelDia(){
+  if(diaDelAnio()%2===0) return `<section class="card stack" style="flex:2 1 520px">
+      <div class="ry-head">${ryLabel('Una medición · patrimonio neto','negocios')}${ryStatus('Cifra de ejemplo')}</div>
+      ${ryFig(PATRIMONIO.total,'lg')}
+      ${ryLineChart(PATRIMONIO.serie, mesesAtras(12), 'Patrimonio neto de ejemplo, últimos doce meses', 160)}
+    </section>`;
+  const mejor=RACHAS.reduce((a,b)=>b.dias>a.dias?b:a);
+  return `<section class="card stack" style="flex:2 1 520px">
+      <div class="ry-head">${ryLabel('Una medición · rachas','salud')}${ryStatus('Cifra de ejemplo')}</div>
+      <div style="display:flex;align-items:center;gap:20px">${ryMedal(mejor.dias, mejor.dias>=mejor.record?'Récord':'Racha')}<span class="ry-body" style="font-size:16px">días seguidos de ${mejor.label.toLowerCase()}.</span></div>
+      <div class="stack" style="gap:10px;border-top:1px solid var(--outline-variant);padding-top:14px">${RACHAS.slice(0,4).map(r=>ryDotRow(r.label,r.dias,14,r.hoy)).join('')}</div>
+    </section>`;
+}
+/* textos de dominio público para cerrar el día, hasta que haya chispas tuyas */
+const CIERRES = [
+  ['Nos hiciste, Señor, para ti, y nuestro corazón está inquieto hasta que descanse en ti.','San Agustín · Confesiones, I, 1'],
+  ['El corazón tiene razones que la razón no conoce.','Blaise Pascal · Pensamientos'],
+  ['Bello es aquello cuya sola contemplación agrada.','Tomás de Aquino · Suma teológica'],
+  ['La vida solo puede comprenderse hacia atrás, pero hay que vivirla hacia adelante.','Søren Kierkegaard · Diarios'],
+  ['Caminante, no hay camino, se hace camino al andar.','Antonio Machado · Proverbios y cantares'],
+];
+function cierreDelDia(){
+  const c=CHISPAS[0];
+  if(c) return `${ryLabel('Lo último que anotaste','u')}
+    <figure style="margin:0"><blockquote class="quote" style="font-size:clamp(20px,2vw,26px)">${esc(recorte(c.texto,180))}</blockquote><figcaption class="quote-by">${fechaCorta(c.created_at||new Date().toISOString())}${c.fuente?' · '+esc(c.fuente):''}</figcaption></figure>`;
+  const q=CIERRES[diaDelAnio()%CIERRES.length];
+  return `${ryLabel('Para cerrar','hoy')}
+    <figure style="margin:0"><blockquote class="quote" style="font-size:clamp(20px,2vw,26px)">${q[0]}</blockquote><figcaption class="quote-by">${q[1]}</figcaption></figure>`;
+}
+function lPage(l){
+  const ch=chispasDe(l.id), obras=ch.filter(c=>c.estado==='obra'), vivas=ch.filter(c=>c.estado!=='obra');
+  const acts=[];
+  if(l.enlace) acts.push(`<a class="btn" href="${l.enlace[1]}" target="_blank" rel="noopener">${l.enlace[0]} ↗</a>`);
+  acts.push(`<button class="btn accent" onclick="nuevaChispaPara('${l.id}')">+ Chispa para este L</button>`);
+  const tab=[l.tablero,l.tablero2].filter(Boolean);
+  return `
+  ${head(l.grupo, lName(l.nombre), l.mision, acts)}
+  <div class="ry-row">
+    <section class="card featured stack" style="flex:3 1 460px">
+      <div class="ry-head">${ryLabel('Próximo paso','ele')}${l.escena?ryStatus('En escena','vivo'):ryStatus('En la guarida')}</div>
+      <h2 class="ry-headline ry-ink">${esc(l.paso)}</h2>
+      <span class="ry-small ry-muted" style="margin-top:auto">Sugerencia del anciano. Cámbiala cuando quieras.</span>
+    </section>
+    <section class="card stack" style="flex:2 1 300px">
+      ${ryLabel('Lo que ya existe','ele')}
+      ${l.acervo.length?`<div class="ry-specs">${l.acervo.map(a=>`<div><span>${a[0]}</span><span>${a[1]}</span></div>`).join('')}</div>`
+        :emptyState('Por contar','Lo que ya tienes hecho en este rol lo anotamos juntos.')}
+      ${l.propuesta?'<span class="ry-small ry-muted" style="margin-top:auto">El nombre lo propuso el anciano. Falta tu sí.</span>':''}
+    </section>
+  </div>
+  ${rySec('La obra',['ele'])}
+  <div class="ry-row">
+    <section class="card stack" style="flex:2 1 340px">
+      <div class="ry-head">${ryLabel('Obras terminadas','ele')}${ryFig(String(obras.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+      <div class="chips">${l.obras.map(o=>`<span class="ry-chip">${o}</span>`).join('')}</div>
+      ${obras.length?obras.map(c=>chispaItem(c)).join(''):emptyState('Ninguna todavía','Cuando una chispa de este L se vuelva obra, queda aquí junto a la chispa de donde salió.')}
+    </section>
+    <section class="card stack" style="flex:3 1 460px">
+      <div class="ry-head">${ryLabel('Chispas para este L','u')}${ryFig(String(vivas.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+      ${vivas.length?vivas.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas asignadas',`Cuando una chispa diga «esto es para ${l.nombre}», aparece aquí.`)}
+    </section>
+  </div>
+  ${tab.length?`<div class="ry-quiet">${sq('sistema')}<span class="k">Tablero</span><span class="t">Cifras de ejemplo, hasta conectar las tuyas.</span>${tab.map(t=>`<a href="#" onclick="go('${t[1]}');return false">${t[0]} →</a>`).join('')}</div>`:''}`;
+}
+function facPage(fid){
+  const f=facById(fid), ch=CHISPAS.filter(c=>c.facultad===fid), conv=CONVENIOS.filter(c=>c.fac===fid);
+  const ls=lsDe(f);
+  return `
+  ${roomHead(f.glyph, f.nombre+'.', f.desc||f.lineas, [`<button class="btn accent" onclick="nuevaChispaPara('','${fid}')">+ Chispa de esta facultad</button>`], 'Facultad')}
+  <div class="ry-row">
+    <section class="card stack" style="flex:2 1 340px">
+      ${ryLabel(f.ramos?'Cátedras':'Programa','u')}
+      ${f.ramos?`<div class="ry-ramos">${f.ramos.map((r,i)=>`<div class="ry-place"><span class="n">${String(i+1).padStart(2,'0')}</span><div><div class="t">${r}</div><div class="d">De por vida</div></div></div>`).join('')}</div>`
+        :emptyState('Por armar','Lo armamos juntos: los temas, las fuentes y el orden en que te tinca recorrerlos.')}
+      ${ls.length?`<div class="ry-small ry-muted">De aquí ${ls.length>1?'salen':'sale'} ${listaY(ls.map(l=>`<a class="ry-link" href="#" onclick="go('${l.id}');return false">${l.nombre}</a>`))}.</div>`:''}
+    </section>
+    <section class="card stack" style="flex:3 1 460px">
+      <div class="ry-head">${ryLabel('Chispas de esta facultad','u')}${ryFig(String(ch.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+      ${ch.length?ch.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Ninguna todavía','La primera puede salir de lo próximo que veas en YouTube.')}
+    </section>
+  </div>
+  ${conv.length?`${rySec('Convenio',['u'],['Todos los convenios →','convenios'])}<div class="ry-grid-2">${conv.map(c=>convCard(c)).join('')}</div>`:''}
+  ${f.practica?`<div class="ry-quiet">${sq('u')}<span class="k">Práctica</span><span class="t">Técnica, repertorio y horas al instrumento. Cifras de ejemplo.</span><a href="#" onclick="go('${f.practica[1]}');return false">${f.practica[0]} →</a></div>`:''}`;
+}
+function saludCard(t, d, estado='Sin registrar'){
+  return `<section class="card stack">
+    <div class="ry-head">${ryLabel(t,'salud')}${ryStatus(estado)}</div>
+    <p class="ry-body" style="font-size:16px;margin:0">${d}</p>
+    <div class="ry-ghostrows" aria-hidden="true"><i></i><i></i><i></i></div>
+  </section>`;
+}
+/* tus guaridas: lugares y cosas. Sin direcciones ni nombres: el repo es público */
+const GUARIDAS = [
+  ['El búnker','Lugar · en construcción'], ['Los halls de hotel','Lugar'], ['Las cafeterías','Lugar'],
+  ['La moto','Máquina · por llegar'], ['El piano','Instrumento'], ['La música y los CD','Sonido'],
+  ['Matemáticas, física y filosofía','Mente'], ['La familia','Los tuyos'],
+];
+
+Object.assign(PAGES, {
+  /* ---------------- 02 · LA U ---------------- */
+  u:()=>{
+    const tot=CHISPAS.length, con=CHISPAS.filter(c=>c.conexion||ecos(c).length).length;
+    const cos=CHISPAS.filter(c=>c.estado==='cosechada').length, obra=CHISPAS.filter(c=>c.estado==='obra').length;
+    const pasos=[['01','Chispa','Lo que te voló la cabeza, dicho en treinta segundos.',tot],
+                 ['02','Conexión','Con qué se toca de lo que ya sabías y de tus otras chispas.',con],
+                 ['03','Cosecha','Cuando tú quieras, eliges cuál pasa a un L.',cos],
+                 ['04','Obra','El episodio, la canción o el artículo que salió de ahí.',obra]];
+    return `
+    ${roomHead('libro','La U.','Tu universidad, de una sola persona. Lo que aprendes no se archiva: se conecta y se vuelve obra.')}
+    ${chispasAvisoCard()}
+    <section class="card featured ry-motor-card">
+      <div class="ry-head" style="padding:22px 24px 0">${ryLabel('El motor','u')}<span class="ry-small ry-muted">Sin plazos: avanza cuando algo te mueve.</span></div>
+      <div class="ry-motor">${pasos.map(p=>`<div class="ry-motor-step"><span class="n">${p[0]}</span><span class="t">${p[1]}</span>${ryFig(String(p[3]),'md',{mx:true})}<span class="d">${p[2]}</span></div>`).join('')}</div>
+    </section>
+    <div class="ry-row" style="margin-top:var(--gap)">
+      <section class="card stack" style="flex:3 1 460px">${ryLabel('Una chispa','u')}${chispaForm('uc-')}</section>
+      <section class="card stack" style="flex:2 1 320px">
+        <div class="ry-head">${ryLabel('Las últimas','u')}<a class="ry-link" href="#" onclick="go('chispas');return false">Todas →</a></div>
+        ${tot?CHISPAS.slice(0,3).map(c=>chispaItem(c)).join(''):emptyState('Sin chispas todavía','La primera puede ser lo próximo que veas en YouTube esta noche.')}
+      </section>
+    </div>
+    ${rySec('Facultades',['u'],['Ver todas →','facultades'])}
+    <section class="ry-grid-5">${FACULTADES.map(facCard).join('')}</section>
+    ${rySec('Convenios',['u'],['Ver detalle →','convenios'])}
+    <section class="ry-grid-2">${CONVENIOS.map(c=>convCard(c,true)).join('')}</section>`;
+  },
+
+  chispas:()=>{
+    const pre=chispaPreset; chispaPreset={};
+    return `
+    ${head('La U','Chispas','Lo que te voló la cabeza. El anciano lo conecta; tú decides cuándo y en qué L se vuelve obra.',[])}
+    ${chispasAvisoCard()}
+    <div class="ry-row">
+      <section class="card featured stack" style="flex:2 1 400px;align-self:flex-start">${ryLabel('Nueva chispa','u')}${chispaForm('ch-',{full:true,l:pre.l,fac:pre.fac})}</section>
+      <section class="card" style="flex:3 1 460px">
+        <div class="ry-head" style="margin-bottom:4px">${ryLabel('Todas','u')}${ryFig(String(CHISPAS.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${CHISPAS.length?CHISPAS.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas todavía','Cuando guardes la primera, aparece aquí. Con tres, el anciano empieza a buscar lo que se repite.')}
+      </section>
+    </div>`;
+  },
+
+  facultades:()=>`
+    ${head('La U','Facultades','Lo que amas estudiar, ordenado como una universidad de verdad.',[])}
+    <section class="stack" style="gap:var(--gap)">${FACULTADES.map(f=>{
+      const n=CHISPAS.filter(c=>c.facultad===f.id).length, conv=CONVENIOS.find(c=>c.fac===f.id), ls=lsDe(f);
+      return `<a class="card ry-facrow" href="#" onclick="go('${f.ruta}');return false">
+        ${ryGlyph(f.glyph,64)}
+        <div class="meta"><span class="ry-fac-n">${f.nombre}</span><span class="ry-lgrupo">${n} ${n===1?'chispa':'chispas'}${ls.length?' · '+ls.map(l=>l.nombre).join(', '):''}</span></div>
+        <div class="ry-small ry-soft" style="line-height:1.55">${f.lineas}${conv?`<br><span class="ry-muted">Convenio posible: ${conv.prog}</span>`:''}</div>
+        <span class="arr">→</span>
+      </a>`; }).join('')}</section>
+    <div class="ry-quiet">${sq('u')}<span class="k">Fuera de la U</span><span class="t">Lo que estudiaste por obligación queda afuera. Solo finanzas y economía entran, por su cruce con la geopolítica.</span></div>`,
+
+  convenios:()=>`
+    ${head('La U','Convenios','Programas de afuera que la U podría usar. Se deciden después de armarla.',[])}
+    <div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('sello',40)}<span>Tu regla: primero se construye la U. Si sale fabulosa, no hace falta matricularse; si le falta algo, sí.</span></div>
+    <section class="ry-grid-2">${CONVENIOS.map(c=>convCard(c)).join('')}</section>
+    <div class="ry-quiet">${sq('u')}<span class="k">Fechas</span><span class="t">Revisadas el 28.11.2026. Confírmalas en la página de cada universidad antes de decidir.</span></div>`,
+
+  matematicas:()=>facPage('matematicas'),
+  'fac-musica':()=>facPage('musica'),
+  historia:()=>facPage('historia'),
+
+  /* ---------------- 03 · LOS L ---------------- */
+  ele:()=>{
+    const esc_=LS.filter(l=>l.escena).length, obras=CHISPAS.filter(c=>c.estado==='obra'&&c.l_id).length;
+    return `
+    ${roomHead('L','Los L.','Cada versión de ti, con su obra. Aquí no se cuenta el esfuerzo: se cuenta lo que existe.')}
+    <div class="ry-minis">${ryMini('En escena',String(esc_))}${ryMini('En la guarida',String(LS.length-esc_))}${ryMini('Obras',String(obras))}</div>
+    ${L_GRUPOS.map(([g,a])=>`${rySec(g,[a])}<section class="ry-grid-4">${LS.filter(l=>l.grupo===g).map(l=>lCard(l)).join('')}</section>`).join('')}
+    <div class="ry-quiet">${sq('ele')}<span class="k">Propuestas</span><span class="t">Los nombres y los próximos pasos los sugirió el anciano. Se ajustan contigo.</span></div>`;
+  },
+
+  /* ---------------- 04 · SALUD ---------------- */
+  salud:()=>`
+    ${roomHead('corazon','Salud.','Lo más privado de Ryuzaki. Vive solo en tu base de datos, nunca en el código.')}
+    <section class="ry-grid-2">
+      ${saludCard('Medicamentos','Qué tomas, en qué dosis y desde cuándo.')}
+      ${saludCard('Horas médicas','Las que vienen y las que ya pasaron, con su médico.')}
+      ${saludCard('Exámenes','Resultados y fechas, para compararlos en el tiempo.')}
+      ${saludCard('Cuerpo','Los pasos de Apple Health; el sueño, la recuperación y la variabilidad cardíaca del Oura.','Sin conectar')}
+    </section>
+    <div class="ry-aviso" style="margin-top:var(--gap)">${ryGlyph('corazon',40)}<span>Para encender Salud faltan sus tablas en la base y, para Apple Health y el Oura, un puente que los traiga. Lo diseñamos juntos.</span></div>
+    <div class="ry-quiet">${sq('salud')}<span class="k">Mediciones</span><span class="t">Rachas, horas al instrumento e inglés. Cifras de ejemplo.</span><a href="#" onclick="go('manos-obra');return false">Abrir →</a></div>`,
+
+  /* ---------------- 05 · LEGADO ---------------- */
+  legado:()=>{
+    const v=MAO_VIETNAM.slice(0,3), c=MAO_COMPROMISOS, obras=CHISPAS.filter(x=>x.estado==='obra');
+    return `
+    ${roomHead('sello','Legado.','Lo que queda: las líneas que no vuelves a cruzar, lo que sostienes, lo que dejas ordenado y tu obra.')}
+    <div class="ry-row">
+      <section class="card" style="flex:1 1 380px">
+        <div class="ry-head" style="margin-bottom:10px">${ryLabel('No te olvides de Vietnam','legado')}${ryFig(String(MAO_VIETNAM.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${v.length?v.map((x,i)=>`<button type="button" class="ry-redline${i===0?' first':''}" onclick="maoDetail(${i})">
+          <span class="ry-redline-n" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
+          <span class="ry-redline-b"><span class="ry-redline-t">${x.decision||x.titulo||''}</span><span class="ry-redline-d">${[x.area,x.fecha].filter(Boolean).join(' · ')}</span></span>
+          ${ryStatus(x.firmeza==='ABSOLUTO'?'Absoluto':'Condicional', x.firmeza==='ABSOLUTO'?'firme':'neutral')}
+        </button>`).join(''):emptyState('Sin registrar todavía','Las líneas rojas aparecen aquí.')}
+        <a class="ry-link" href="#" onclick="go('compromisos');return false" style="display:inline-block;margin-top:14px">Ver el registro completo →</a>
+      </section>
+      <section class="card" style="flex:1 1 380px">
+        <div class="ry-head" style="margin-bottom:10px">${ryLabel('Lo que sostienes','legado')}${ryFig(String(c.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${c.slice(0,5).map(x=>`<div class="ry-check"><span class="ry-check-box" style="background:var(--ink);box-shadow:none" aria-hidden="true"></span><span class="ry-check-l">${x.titulo}</span>${x.area?ryStatus(x.area):''}</div>`).join('')}
+        <a class="ry-link" href="#" onclick="go('compromisos');maoTab('compromisos');return false" style="display:inline-block;margin-top:14px">Ver todos →</a>
+      </section>
+    </div>
+    <div class="ry-row" style="margin-top:var(--gap)">
+      <section class="card" style="flex:1 1 380px" role="list">
+        <div class="ry-head" style="margin-bottom:10px">${ryLabel('Testamento','legado')}${ryFig(TESTAMENTO.filter(t=>t.hecho).length+'/'+TESTAMENTO.length,'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${TESTAMENTO.map(t=>ryCheck(t.parte,t.estado,t.tone,t.hecho)).join('')}
+        <a class="ry-link" href="#" onclick="go('testamento');return false" style="display:inline-block;margin-top:14px">Abrir el borrador →</a>
+      </section>
+      <section class="card stack" style="flex:1 1 380px">
+        <div class="ry-head">${ryLabel('La obra','legado')}${ryFig(String(obras.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
+        ${obras.length?obras.slice(0,4).map(x=>chispaItem(x)).join(''):emptyState('Todavía nada publicado','Cada obra que salga de un L queda aquí, con la chispa de donde nació. Es lo que dejas.')}
+      </section>
+    </div>`;
+  },
+
+  /* ---------------- 06 · GUARIDA ---------------- */
+  guarida:()=>{
+    const reg=EQUIPO.filter(e=>!e.nombre.startsWith('[')).length;
+    const tesoros=[['perilla','equipo','Equipo',`${reg} registrado · ${EQUIPO.length-reg} por registrar`],
+                   ['libro','biblioteca','Biblioteca','Sin registrar'],
+                   ['disco','discos','Discos','Sin registrar']];
+    return `
+    ${roomHead('guarida','Guarida.','Los lugares y las cosas donde eres tú. Aquí se guardan los tesoros.')}
+    <section class="card"><div class="ry-places">${GUARIDAS.map((g,i)=>`<div class="ry-place"><span class="n">${String(i+1).padStart(2,'0')}</span><div><div class="t">${g[0]}</div><div class="d">${g[1]}</div></div></div>`).join('')}</div></section>
+    ${rySec('Tesoros',['guarida'])}
+    <section class="ry-grid-3">${tesoros.map(t=>`<a class="card ry-fac" href="#" onclick="go('${t[1]}');return false">${ryGlyph(t[0],52)}<div class="ry-fac-n">${t[2]}</div><div class="ry-small ry-muted" style="flex:1">${t[3]}</div><div class="ry-lfoot"><span>Abrir</span><span class="arr">→</span></div></a>`).join('')}</section>
+    <div style="margin-top:var(--gap)">${ryProduct(eqItem(EQUIPO[0]))}</div>`;
+  },
+
+  biblioteca:()=>`
+    ${head('Guarida','Biblioteca','Los libros que tienes y los que quieres tener, como en una librería.',['<button class="btn" disabled title="Falta su tabla en la base">+ Libro</button>'])}
+    <section class="card stack">
+      <div class="ry-estante" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i style="height:${62+((i*37)%34)}%"></i>`).join('')}</div>
+      ${emptyState('Estante vacío','Cuando esté su tabla en la base, aquí van tus libros: portada, autor y dónde está cada uno.')}
+    </section>`,
+
+  discos:()=>`
+    ${head('Guarida','Discos','Tus CD y tus discos, con su ficha.',['<button class="btn" disabled title="Falta su tabla en la base">+ Disco</button>'])}
+    <section class="ry-grid-5">${Array.from({length:5},()=>`<div class="card ry-cd"><div class="ry-stage vacio" style="aspect-ratio:1">${ryGlyph('disco',72)}</div><div class="ry-small ry-muted">Sin registrar</div></div>`).join('')}</section>
+    <section class="card stack" style="margin-top:var(--gap)">${emptyState('Sin discos todavía','Cuando esté su tabla en la base, cada disco tendrá portada, artista, año y lo que significa para ti.')}</section>`,
+});
+LS.forEach(l=>{ PAGES[l.id]=()=>lPage(l); });
+
+/* ============================================================
    NAV + ROUTING
    ============================================================ */
-function findNav(id){ for(const n of NAV){ if(n.id===id) return n; if(n.children) for(const c of n.children) if(c.id===id) return c; } return null; }
-
 function buildNav(){
-  const nav = $('#nav'); let lastGroup=null;
-  NAV.forEach((n)=>{
-    if(n.group && n.group!==lastGroup){
-      nav.appendChild(el(`<div class="nav-sep"><i style="background:${AREA[n.area]||AREA.sistema}"></i>${n.group}</div>`));
-      lastGroup=n.group;
-    }
-    const hasKids = n.children && n.children.length;
-    const item = el(`<div class="nav-item ${hasKids?'has-kids':''}" data-nav="${n.id}" role="link" tabindex="0"><span class="ni-ix">${NAV_META[n.id].ix}</span><span class="ni-label">${n.label}</span>${hasKids?'<span class="ni-caret">▸</span>':''}</div>`);
+  const nav=$('#nav'); nav.innerHTML='';
+  const tecla=(node,fn)=>node.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); fn(); } });
+  ROOMS.forEach(r=>{
+    const m=NAV_META[r.id], kids=r.kids||[];
+    const item=el(`<div class="nav-item room${kids.length?' has-kids':''}" data-nav="${r.id}" data-room="${r.id}" role="link" tabindex="0"><span class="ni-ix">${m.ix}</span><i class="ni-sq${r.area==='hoy'?' led':''}" style="background:${AREA[r.area]}"></i><span class="ni-label">${r.label}</span>${kids.length?'<span class="ni-caret">▸</span>':''}</div>`);
+    item.addEventListener('click',()=>go(r.id)); tecla(item,()=>go(r.id));
     nav.appendChild(item);
-    let wrap=null;
-    if(hasKids){
-      wrap = el(`<div class="nav-children"></div>`);
-      n.children.forEach(c=>{
-        const ci = el(`<div class="nav-item child" data-nav="${c.id}" role="link" tabindex="0"><span class="ni-dash">—</span><span class="ni-label">${c.label}</span></div>`);
-        ci.addEventListener('click',e=>{ e.stopPropagation(); go(c.id); });
-        ci.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); go(c.id); } });
-        wrap.appendChild(ci);
-      });
-      nav.appendChild(wrap);
-    }
-    item.addEventListener('click',()=>{ go(n.id); if(hasKids && wrap){ item.classList.toggle('open'); wrap.classList.toggle('open'); setTimeout(navFade,320); } });
-    item.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); item.click(); } });
+    if(!kids.length) return;
+    const wrap=el(`<div class="nav-children" data-kids="${r.id}"></div>`);
+    kids.forEach(k=>{
+      if(k.sub){ wrap.appendChild(el(`<div class="nav-sub"><i style="background:${AREA[k.area||r.area]}"></i>${k.sub}</div>`)); return; }
+      const ci=el(`<div class="nav-item child" data-nav="${k.id}" role="link" tabindex="0"><span class="ni-dash">—</span><span class="ni-label">${k.label}</span></div>`);
+      ci.addEventListener('click',e=>{ e.stopPropagation(); go(k.id); }); tecla(ci,()=>go(k.id));
+      wrap.appendChild(ci);
+    });
+    nav.appendChild(wrap);
   });
 }
 
@@ -1483,19 +2048,24 @@ function navFade(){
   n.classList.toggle('mas-abajo', n.scrollTop+n.clientHeight < n.scrollHeight-2);
 }
 
-function go(id){
-  const page = PAGES[id]; if(!page) return;
-  currentPage = id;
-  const m = NAV_META[id]||{};
-  document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));
-  /* si la sección vive dentro de un grupo (Intérprete), ese grupo se abre */
-  document.querySelectorAll('.nav-children').forEach(w=>{ if(w.querySelector('.nav-item.active')){ w.classList.add('open'); w.previousElementSibling?.classList.add('open'); } });
+function go(id, o={}){
+  const page=PAGES[id]; if(!page) return;
+  currentPage=id;
+  const m=NAV_META[id]||{};
+  /* la pieza activa (o la que contiene a la sección oculta) se enciende; solo su habitación se abre */
+  document.querySelectorAll('.nav-item').forEach(x=>{
+    const n=x.dataset.nav, r=x.dataset.room;
+    x.classList.toggle('active', n===id || (!!m.parent && n===m.parent));
+    if(r){ x.classList.toggle('here', r===m.room); x.classList.toggle('open', r===m.room); }
+  });
+  document.querySelectorAll('.nav-children').forEach(w=>w.classList.toggle('open', w.dataset.kids===m.room));
   setTimeout(navFade,320);
-  $('#crumb-section').innerHTML = `<b>${m.ix||''}</b> · ${m.label||id}`;
-  const view = $('#view');
-  view.innerHTML = `<div class="view-in fade" style="--area:${AREA[m.area]||AREA.sistema}">${page()}</div>`;
-  view.scrollTop = 0;
-  if(window.innerWidth<=820) $('.sidebar').classList.remove('open');
+  $('#crumb-section').innerHTML = m.ix ? `<b>${m.ix}</b> · ${m.crumb||m.label}` : (m.crumb||m.label||id);
+  const view=$('#view'), y=view.scrollTop;
+  const aviso = EJEMPLO.has(id) ? `<div class="ry-ejemplo">${RY_LED}<span>Tablero de ejemplo · estas cifras todavía no son tuyas</span></div>` : '';
+  view.innerHTML = `<div class="view-in${o.quieto?'':' fade'}" style="--area:${AREA[m.area]||AREA.sistema}">${aviso}${page()}</div>`;
+  view.scrollTop = o.quieto ? y : 0;
+  if(!o.quieto && window.innerWidth<=820) $('.sidebar').classList.remove('open');
   if(id==='configuracion'){
     getDb()?.auth.getUser().then(({data})=>{
       const c=document.getElementById('cfg-correo');
@@ -1503,7 +2073,8 @@ function go(id){
     }).catch(()=>{});
   }
 }
-
+/* vuelve a dibujar la sección actual sin saltar arriba (al guardar o cosechar una chispa) */
+function rerender(){ go(currentPage,{ quieto:true }); }
 
 /* ---------- mobile menu ---------- */
 $('#menu-toggle').addEventListener('click',()=> $('.sidebar').classList.toggle('open'));
@@ -1561,7 +2132,9 @@ function boot(){
 buildNav();
 $('#nav').addEventListener('scroll', navFade, { passive:true });
 window.addEventListener('resize', navFade);
-go('dashboard');
+/* en modo demo, ?demo=u abre directo esa sección (para revisar el diseño) */
+const ryDemoPag = RYU_DEMO && new URLSearchParams(location.search).get('demo');
+go(ryDemoPag && PAGES[ryDemoPag] ? ryDemoPag : 'dashboard');
 arrancarSesion(); // muestra la pantalla de acceso o entra si hay sesión
 document.querySelector('.logo').addEventListener('click',()=>go('dashboard'));
 $('#settings-btn').addEventListener('click',()=>go('configuracion'));
