@@ -62,32 +62,32 @@ const LS = [
     obras:['Artículo','Poema','Letra'],
     paso:'Convertir una chispa en tu primer artículo.',
     tablero:['Cuaderno','cuaderno'] },
-  { id:'l-sostenedor', nombre:'L-Sostenedor', grupo:'Millonario', glyph:'colegio', propuesta:true,
+  { id:'l-sostenedor', nombre:'L-Sostenedor', grupo:'Negocios', glyph:'colegio', propuesta:true,
     mision:'Sostener los dos colegios de la Corporación Futuro.',
     acervo:[['Colegios','2']],
     obras:['Año escolar cerrado','Proyecto educativo'],
     paso:'Definir contigo qué es un buen año para los colegios.',
     tablero:['Corporación Futuro','futuro'] },
-  { id:'l-bosquemar', nombre:'L-Bosquemar', grupo:'Millonario', glyph:'cancha', escena:true, propuesta:true,
+  { id:'l-bosquemar', nombre:'L-Bosquemar', grupo:'Negocios', glyph:'cancha', escena:true, propuesta:true,
     mision:'El centro deportivo: pádel, tenis, fútbol y sus socios.',
     acervo:[['Canchas techadas en obra','3 de 40 × 20 m']],
     obras:['Cancha inaugurada','Temporada'],
     paso:'Seguir la obra de las tres canchas techadas.',
     tablero:['C.D. Bosquemar','bosquemar'] },
-  { id:'l-constructor', nombre:'L-Constructor', grupo:'Millonario', glyph:'obra', propuesta:true,
+  { id:'l-constructor', nombre:'L-Constructor', grupo:'Negocios', glyph:'obra', propuesta:true,
     mision:'Proyectos inmobiliarios y obras.',
     acervo:[],
     obras:['Obra entregada','Proyecto aprobado'],
     paso:'Definir contigo qué proyectos entran aquí.',
     tablero:['Construcciones','construcc'] },
-  { id:'l-inversionista', nombre:'L-Inversionista', grupo:'Millonario', glyph:'grafico', propuesta:true,
+  { id:'l-inversionista', nombre:'L-Inversionista', grupo:'Negocios', glyph:'grafico', propuesta:true,
     mision:'Tu patrimonio y el de tus negocios, bajo control.',
     acervo:[],
     obras:['Inversión hecha','Meta de patrimonio'],
     paso:'Conectar tus cifras reales: hoy el tablero es un ejemplo.',
     tablero:['Finanzas personales','fin-pers'], tablero2:['Finanzas de negocios','finanzas'] },
 ];
-const L_GRUPOS = [['Crear','ele'],['Pensar','ele'],['Millonario','negocios']];
+const L_GRUPOS = [['Crear','ele'],['Pensar','ele'],['Negocios','negocios']];
 
 /* las facultades de la U */
 const FACULTADES = [
@@ -199,9 +199,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V31';
+const RYU_VERSION = 'V32';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 20:51';
+const RYU_FECHA = '28.11.2026 20:52';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
