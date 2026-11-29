@@ -70,7 +70,7 @@ function watariPintar(){
   document.getElementById('anc-donde').textContent = ANC.etiqueta+' · '+watariModeloNom(WATARI.modelo);
   c.innerHTML = ANC.cargando ? `<div class="anc-vacio">Abriendo la conversación…</div>`
     : (ANC.msgs.length ? ANC.msgs.map(m=>`<div class="anc-msg ${m.rol}">${m.rol==='assistant'?`<span class="anc-quien">${RY_LED}Watari</span>`:''}${watariMd(m.texto)}</div>`).join('')
-      : `<div class="anc-vacio"><b>${esc(ANC.etiqueta)}</b><span>Pregúntame lo que no entiendas, pídeme un ejemplo, que te explique una demostración o que te ponga a prueba. Recuerdo lo que conversamos aquí.</span></div>`)
+      : `<div class="anc-vacio"><b>${esc(ANC.etiqueta)}</b><span>Pregúnteme lo que no entienda, pídame un ejemplo, que le explique una demostración o que lo ponga a prueba. Recuerdo lo que hemos conversado, aquí y en las otras habitaciones.</span></div>`)
     + (ANC.ocupado?`<div class="anc-msg assistant pensando"><span class="anc-quien">${RY_LED}Watari</span><p>Pensando…</p></div>`:'');
   c.scrollTop=c.scrollHeight;
   const b=document.getElementById('anc-enviar'); if(b) b.disabled=ANC.ocupado;

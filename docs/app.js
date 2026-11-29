@@ -117,10 +117,10 @@ const CONVENIOS = [
 ];
 /* fechas del mundo: no son cercos tuyos, son plazos de afuera. Watari solo avisa */
 const FECHAS_MUNDO = [
-  { iso:'2026-12-18', txt:n=> n===0 ? 'Hoy cierran las becas de la UAI. Tu regla: primero la U, después la matrícula.'
-                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para que cierren las becas de la UAI. Tu regla: primero la U, después la matrícula.` },
+  { iso:'2026-12-18', txt:n=> n===0 ? 'Hoy cierran las becas de la UAI. Su regla: primero la U, después la matrícula.'
+                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para que cierren las becas de la UAI. Su regla: primero la U, después la matrícula.` },
   { iso:'2027-01-12', txt:n=> n===0 ? 'Hoy cierra la inscripción del MST124 de la Open University, si la U lo pide.'
-                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para inscribirte en el MST124 de la Open University, si la U lo pide.` },
+                                    : `${n===1?'Falta 1 día':`Faltan ${n} días`} para inscribirse en el MST124 de la Open University, si la U lo pide.` },
 ];
 
 /* el menú: seis habitaciones. Solo la habitación en que estás muestra sus piezas */
@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V38';
+const RYU_VERSION = 'V39';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 23:25';
+const RYU_FECHA = '28.11.2026 23:36';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -1742,9 +1742,9 @@ function notaDeWatari(){
   const prox=FECHAS_MUNDO.map(f=>({ ...f, n:diasHasta(f.iso) })).filter(f=>f.n>=0).sort((a,b)=>a.n-b.n)[0];
   if(prox && (prox.n<=7 || (prox.n<=30 && d%2===0))) return prox.txt(prox.n);
   const vivas=CHISPAS.filter(c=>c.estado==='viva').length;
-  if(vivas>=3 && d%3!==0) return `Tienes ${vivas} chispas vivas. Alguna ya está pidiendo volverse obra.`;
-  const A=['Nada urgente. Buen día para que algo te vuele la cabeza.',
-           'Lo que aprendas hoy puede ser el episodio de mañana.',
+  if(vivas>=3 && d%3!==0) return `Tiene ${vivas} chispas vivas. Alguna ya está pidiendo volverse obra.`;
+  const A=['Nada urgente. Buen día para que algo le vuele la cabeza.',
+           'Lo que aprenda hoy puede ser el episodio de mañana.',
            'Una de las setenta piezas espera nombre.',
            'Hoy no hay nada que medir. Hay algo que hacer bien.',
            'Lo que no se anota se lo lleva la noche. Una chispa basta.'];
