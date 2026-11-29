@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V42';
+const RYU_VERSION = 'V43';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '29.11.2026 00:02';
+const RYU_FECHA = '29.11.2026 00:12';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -669,6 +669,7 @@ async function entrarApp(){
   if(document.readyState==='loading') await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{ once:true }));
   const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({}), typeof watariAjustesLoad==='function'?watariAjustesLoad():Promise.resolve({})]);
   go(currentPage||'dashboard');
+  climaLoad();
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
   if(rm.error) showToast('No se pudieron cargar tus datos: '+rm.error);
   // Si falta la tabla de chispas no es un error: la U lo avisa en su página
@@ -2062,6 +2063,7 @@ function go(id, o={}){
   view.innerHTML = `<div class="view-in${o.quieto?'':' fade'}" style="--area:${AREA[m.area]||AREA.sistema}">${aviso}${page()}</div>`;
   view.scrollTop = o.quieto ? y : 0;
   if(!o.quieto && window.innerWidth<=820) $('.sidebar').classList.remove('open');
+  pulsoPintar();
   if(id==='configuracion'){
     getDb()?.auth.getUser().then(({data})=>{
       const c=document.getElementById('cfg-correo');
@@ -2086,15 +2088,119 @@ function clock(){
   $('#ro-clock').textContent = now.toLocaleTimeString('es-CL',{hour12:false});
   $('#ro-date').textContent = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
 }
+/* ============================================================
+   EN VIVO · la cinta de abajo y la barra de arriba, solo con datos reales
+   - Mercado: mindicador.cl (dólar, euro, UF, cobre y bitcoin), cada 30 min.
+   - Clima: donde estés. La ubicación del navegador se redondea a 1 decimal
+     (unos 10 km) antes de mandarla a Open-Meteo. Sin permiso: Puerto Varas.
+   - Tu pulso: datos de la app (Inglés, La U, chispas) y las becas de la UAI.
+   Mientras algo carga se ve "—". Si una fuente falla, la app sigue igual.
+   ============================================================ */
+const VIVO_ITEMS = [
+  ['dolar','DÓLAR'],['euro','EURO'],['uf','UF'],['cobre','COBRE'],['btc','BITCOIN'],
+  ['racha','RACHA INGLÉS'],['tarjetas','TARJETAS HOY'],['min','INGLÉS 7 DÍAS'],['creditos','LA U'],['chispas','CHISPAS VIVAS'],['becas','BECAS UAI'],
+];
 function ticker(){
-  const items = [
-    ['CLP/USD','$945,30','dn','-0,8%'],['UF','$38.402','up','+0,1%'],['IPSA','6.842','up','+1,2%'],
-    ['BTC','$68.420','up','+2,4%'],['COBRE','$4,28/lb','dn','-0,3%'],['EBITDA YTD','$1,52B','up','+19%'],
-    ['MATRÍCULA','1.482','up','+3,4%'],['SOCIOS','1.146','up','+28'],['OBRAS','4 activas','',''],
-    ['INGLÉS','B2','up',''],['OYENTES','12,4K','up','+18%'],['RACHA','34 días','up',''],
-  ];
-  const html = items.map(([l,v,d,c])=>`<span>${l} <b>${v}</b> ${c?`<span class="${d}">${c}</span>`:''}</span>`).join('');
-  $('#ticker').innerHTML = html+html;
+  const t=$('#ticker'); if(!t) return;
+  const html=VIVO_ITEMS.map(([k,l])=>`<span data-k="${k}">${l} <b>—</b> <span class="c"></span></span>`).join('');
+  t.innerHTML=html+html;   // dos veces: así la cinta da la vuelta sin salto
+}
+/* cambia un dato en las dos copias de la cinta, sin reiniciar la animación */
+function vivoSet(k, valor, cambio='', dir='', titulo=''){
+  document.querySelectorAll(`#ticker [data-k="${k}"]`).forEach(x=>{
+    const b=x.querySelector('b'), c=x.querySelector('.c');
+    if(b) b.textContent=valor;
+    if(c){ c.textContent=cambio; c.className='c'+(dir?' '+dir:''); }
+    if(titulo) x.title=titulo;
+  });
+}
+const vivoNum=(n,d=0)=>Number(n).toLocaleString('es-CL',{ minimumFractionDigits:d, maximumFractionDigits:d });
+const vivoFecha=f=>`${f.slice(8,10)}-${f.slice(5,7)}-${f.slice(0,4)}`;
+async function vivoJson(url, ms=9000){
+  const ac=new AbortController(), to=setTimeout(()=>ac.abort(), ms);
+  try{ const r=await fetch(url,{ signal:ac.signal, cache:'no-store' }); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+  finally{ clearTimeout(to); }
+}
+
+/* ---------- mercado ---------- */
+/* mindicador.cl es lento (a veces 10 a 30 s): se espera hasta 45 s y el último
+   valor real queda guardado con su fecha, para mostrarlo al tiro la próxima vez */
+const MERCADO_FUENTES=[['dolar','dolar'],['euro','euro'],['uf','uf'],['cobre','libra_cobre'],['btc','bitcoin']];
+const MERCADO = (()=>{ try{ return JSON.parse(localStorage.getItem('ryu-mercado')||'{}')||{}; }catch(e){ return {}; } })();
+function mercadoPintar(k){
+  const m=MERCADO[k]; if(!m || !isFinite(m.v)) return;
+  let cambio='', dir='';
+  if(m.p){ const x=Math.round((m.v-m.p)/m.p*1000)/10; cambio=(x>0?'+':'')+vivoNum(x,1)+'%'; dir=x>0?'up':x<0?'dn':''; }
+  const val = k==='cobre' ? `US$ ${vivoNum(m.v,2)}/lb` : k==='btc' ? `US$ ${vivoNum(m.v,0)}` : `$ ${vivoNum(m.v,2)}`;
+  vivoSet(k, val, cambio, dir, `Fuente: mindicador.cl · valor del ${vivoFecha(m.f)}${m.p?' · cambio contra el dato anterior':''}`);
+  if(k==='dolar'){ const u=document.getElementById('ro-usd'); if(u){ u.textContent='$ '+vivoNum(m.v,2); u.parentElement.title=`Fuente: mindicador.cl · valor del ${vivoFecha(m.f)}`; } }
+}
+async function mercadoLoad(reintento){
+  const res=await Promise.allSettled(MERCADO_FUENTES.map(([,c])=>vivoJson('https://mindicador.cl/api/'+c, 45000)));
+  let fallas=0;
+  res.forEach((r,i)=>{
+    const k=MERCADO_FUENTES[i][0], serie=r.status==='fulfilled' ? r.value?.serie : null;
+    if(!Array.isArray(serie) || !serie.length || !isFinite(+serie[0].valor)){ fallas++; console.warn('mercado '+k+':', r.reason?.message||'sin datos'); return; }
+    MERCADO[k]={ v:+serie[0].valor, p:serie[1]&&isFinite(+serie[1].valor) ? +serie[1].valor : null, f:String(serie[0].fecha).slice(0,10) };
+    mercadoPintar(k);
+  });
+  try{ localStorage.setItem('ryu-mercado', JSON.stringify(MERCADO)); }catch(e){}
+  if(fallas && !reintento) setTimeout(()=>mercadoLoad(true), 2*60*1000);   // un segundo intento a los 2 minutos
+}
+
+/* ---------- clima donde estés ---------- */
+const CLIMA = { u:null, pidiendo:false };
+const CLIMA_RESPALDO = { lat:-41.3, lon:-73.0, nombre:'P. Varas · respaldo' };
+function climaGuardada(){ try{ const g=JSON.parse(localStorage.getItem('ryu-ubicacion')||'null'); return g && isFinite(g.lat) && isFinite(g.lon) ? g : null; }catch(e){ return null; } }
+function climaTxt(w){
+  if(w===0) return 'despejado'; if(w===1) return 'casi despejado'; if(w===2) return 'nubosidad parcial'; if(w===3) return 'nublado';
+  if(w<=48) return 'niebla'; if(w<=57) return 'llovizna'; if(w<=67) return 'lluvia'; if(w<=77) return 'nieve';
+  if(w<=82) return 'chubascos'; if(w<=86) return 'nieve'; return 'tormenta';
+}
+async function climaPintar(u){
+  CLIMA.u=u;
+  const lbl=document.getElementById('ro-weather-l'), el=document.getElementById('ro-weather');
+  if(lbl) lbl.textContent=u.nombre;
+  try{
+    const d=await vivoJson(`https://api.open-meteo.com/v1/forecast?latitude=${u.lat}&longitude=${u.lon}&current=temperature_2m,weather_code&timezone=auto`);
+    const c=d?.current; if(!c || !isFinite(c.temperature_2m)) throw new Error('sin datos');
+    if(el){ el.textContent=`${Math.round(c.temperature_2m)}° ${climaTxt(c.weather_code)}`; el.parentElement.title=`Fuente: Open-Meteo · ${u.nombre}`; }
+  }catch(e){ console.warn('clima:', e?.message||e); }
+}
+function climaLoad(){
+  if(CLIMA.pidiendo) return; CLIMA.pidiendo=true;
+  const fin=u=>{ CLIMA.pidiendo=false; clearTimeout(espera); climaPintar(u); };
+  // si nadie contesta el permiso en 12 s, se muestra el respaldo (y se corrige si después llega la ubicación)
+  const espera=setTimeout(()=>{ if(!CLIMA.u) climaPintar(CLIMA_RESPALDO); }, 12000);
+  if(!('geolocation' in navigator)) return fin(CLIMA_RESPALDO);
+  navigator.geolocation.getCurrentPosition(p=>{
+    const u={ lat:Math.round(p.coords.latitude*10)/10, lon:Math.round(p.coords.longitude*10)/10 };
+    try{ localStorage.setItem('ryu-ubicacion', JSON.stringify({ ...u, t:Date.now() })); }catch(e){}
+    fin({ ...u, nombre:'Aquí' });
+  }, err=>{
+    // negaste el permiso: Puerto Varas. Si solo falló la señal: la última ubicación conocida
+    const g=err && err.code===1 ? null : climaGuardada();
+    fin(g ? { lat:g.lat, lon:g.lon, nombre:'Última ubicación' } : CLIMA_RESPALDO);
+  }, { timeout:10000, maximumAge:30*60*1000, enableHighAccuracy:false });
+}
+
+/* ---------- tu pulso ---------- */
+function pulsoPintar(){
+  try{
+    if(typeof IN!=='undefined' && IN.estado==='ok' && typeof inRacha==='function'){
+      const r=inRacha();
+      vivoSet('racha', `${r.n} ${r.n===1?'día':'días'}`, r.n&&!r.hoy?'hoy pendiente':'', '', 'Tu racha de estudio en la habitación Inglés');
+      vivoSet('tarjetas', String(inTarjetasPendientes()), '', '', 'Tarjetas de vocabulario que tocan hoy');
+      vivoSet('min', `${inMinutos(-6)} min`, '', '', 'Minutos de inglés en los últimos 7 días');
+    }
+    if(typeof U!=='undefined' && U.estado==='ok' && typeof uCarrera==='function'){
+      let cred=0, tot=0; Object.keys(CARRERAS).forEach(c=>{ const x=uCarrera(c); cred+=x.cred; tot+=x.credTot; });
+      vivoSet('creditos', `${cred}/${tot} créditos`, '', '', 'Créditos aprobados en tus tres licenciaturas');
+    }
+    if(CHISPAS_ESTADO==='ok') vivoSet('chispas', String(CHISPAS.filter(c=>c.estado==='viva').length), '', '', 'Chispas que todavía no se cosechan');
+    const b=FECHAS_MUNDO.find(f=>/becas/i.test(f.txt(2)));
+    if(b){ const n=diasHasta(b.iso); vivoSet('becas', n>1?`${n} días`:n===1?'mañana':n===0?'hoy':'cerradas', '', '', `Cierre de las becas de la UAI: ${vivoFecha(b.iso)}`); }
+  }catch(e){ console.warn('pulso:', e?.message||e); }
 }
 
 /* ============================================================
@@ -2165,4 +2271,8 @@ $('#settings-btn').addEventListener('click',()=>go('configuracion'));
 $('#logout-btn').addEventListener('click',authSalir);
 boot();
 clock(); setInterval(clock,1000);
-ticker();
+ticker(); pulsoPintar();
+MERCADO_FUENTES.forEach(([k])=>mercadoPintar(k));   // el último valor real guardado, mientras llega el nuevo
+mercadoLoad(); setInterval(()=>mercadoLoad(), 30*60*1000);
+setInterval(()=>{ if(CLIMA.u) climaLoad(); pulsoPintar(); }, 20*60*1000);
+if(RYU_DEMO) climaLoad();
