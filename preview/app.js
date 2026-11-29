@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V41';
+const RYU_VERSION = 'V42';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 23:48';
+const RYU_FECHA = '29.11.2026 00:02';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -2132,29 +2132,34 @@ window.addEventListener('resize', navFade);
 const ryDemoPag = RYU_DEMO && new URLSearchParams(location.search).get('demo');
 go(ryDemoPag && PAGES[ryDemoPag] ? ryDemoPag : 'dashboard');
 arrancarSesion(); // muestra la pantalla de acceso o entra si hay sesión
-document.querySelector('.logo').addEventListener('click',()=>{
-  // en el iPad (sin mouse) el logo abre y cierra el riel; con mouse lleva a Hoy
-  if(RIEL.tactil && RIEL.grande()){ RIEL.sb.classList.toggle('abierto'); return; }
-  go('dashboard');
-});
-
-/* EL RIEL: en pantallas grandes el menú es una franja que se abre al pasar el mouse */
-const RIEL = { sb:document.querySelector('.sidebar'), t:null,
-  tactil: matchMedia('(hover: none)').matches, grande:()=>window.innerWidth>820 };
+/* BORDE VIVO: en pantallas grandes el menú no se ve. Aparece al llevar el mouse
+   al borde izquierdo, como el Dock del Mac, y se va al alejarse. En el iPad
+   (sin mouse) lo abre el logo de la barra de arriba. */
+const BORDE = { sb:document.querySelector('.sidebar'), t:null,
+  tactil: matchMedia('(hover: none)').matches, grande:()=>window.innerWidth>820,
+  poner(abierto, ms){ clearTimeout(this.t); this.t=setTimeout(()=>this.sb.classList.toggle('abierto',abierto), ms); } };
 (function(){
-  const { sb }=RIEL;
-  const poner=(abierto, ms)=>{ clearTimeout(RIEL.t); RIEL.t=setTimeout(()=>sb.classList.toggle('abierto',abierto), ms); };
-  if(!RIEL.tactil){
-    sb.addEventListener('mouseenter',()=>{ if(RIEL.grande()) poner(true,120); });
-    sb.addEventListener('mouseleave',()=>poner(false,240));
+  const { sb }=BORDE, borde=document.getElementById('borde'), logo=document.getElementById('top-logo');
+  if(borde && !BORDE.tactil) borde.addEventListener('mouseenter',()=>{ if(BORDE.grande()) BORDE.poner(true,60); });
+  if(borde) borde.addEventListener('mouseleave',()=>{ if(!sb.classList.contains('abierto')) clearTimeout(BORDE.t); });
+  if(!BORDE.tactil){
+    sb.addEventListener('mouseenter',()=>clearTimeout(BORDE.t));
+    sb.addEventListener('mouseleave',()=>BORDE.poner(false,260));
   }
-  // con el teclado (Tab) también se abre, y se cierra al salir
-  sb.addEventListener('focusin',e=>{ if(RIEL.grande() && e.target.matches(':focus-visible')) poner(true,0); });
-  sb.addEventListener('focusout',e=>{ if(!sb.contains(e.relatedTarget)) poner(false,120); });
-  // en el iPad: elegir una habitación o tocar fuera lo cierra
-  sb.addEventListener('click',e=>{ if(RIEL.tactil && e.target.closest('.nav-item')) poner(false,0); });
-  document.addEventListener('click',e=>{ if(RIEL.grande() && !sb.contains(e.target)) poner(false,0); });
-  window.addEventListener('resize',()=>{ if(!RIEL.grande()) sb.classList.remove('abierto'); });
+  // con el teclado (Tab) también aparece, y se va al salir
+  sb.addEventListener('focusin',e=>{ if(BORDE.grande() && e.target.matches(':focus-visible')) BORDE.poner(true,0); });
+  sb.addEventListener('focusout',e=>{ if(!sb.contains(e.relatedTarget)) BORDE.poner(false,120); });
+  // en el iPad: elegir una habitación lo cierra
+  sb.addEventListener('click',e=>{ if(BORDE.tactil && e.target.closest('.nav-item')) BORDE.poner(false,0); });
+  if(logo) logo.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(BORDE.tactil && BORDE.grande()){ sb.classList.toggle('abierto'); return; }
+    go('dashboard');
+  });
+  document.querySelector('.logo').addEventListener('click',()=>{ go('dashboard'); if(BORDE.tactil) BORDE.poner(false,0); });
+  document.addEventListener('click',e=>{ if(BORDE.grande() && !sb.contains(e.target)) BORDE.poner(false,0); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && sb.classList.contains('abierto')) BORDE.poner(false,0); });
+  window.addEventListener('resize',()=>{ if(!BORDE.grande()) sb.classList.remove('abierto'); });
 })();
 $('#settings-btn').addEventListener('click',()=>go('configuracion'));
 $('#logout-btn').addEventListener('click',authSalir);
