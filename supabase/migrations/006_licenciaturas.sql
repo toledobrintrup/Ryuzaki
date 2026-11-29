@@ -1,7 +1,7 @@
 -- 006 · La U: licenciaturas
 -- El contenido (mallas, ramos, unidades, quizzes, problemas) vive en licenciaturas.js.
 -- Aquí queda tu historia académica: lo que leíste, lo que hiciste y tus notas.
--- Sin correr todavía: pegar en el SQL Editor de Supabase y darle Run.
+-- Corrida el 28-nov-2026
 
 CREATE TABLE IF NOT EXISTS u_registro (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
