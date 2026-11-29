@@ -62,12 +62,12 @@ function watariMontar(){
     </aside>`);
 }
 function watariMd(t){
-  return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g,'$1<i>$2</i>')
+  return esc(t).replace(/(https?:\/\/[^\s<)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g,'$1<i>$2</i>')
     .split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
 }
 function watariPintar(){
   const c=document.getElementById('anc-cuerpo'); if(!c) return;
-  document.getElementById('anc-donde').textContent = ANC.etiqueta;
+  document.getElementById('anc-donde').textContent = ANC.etiqueta+' · '+watariModeloNom(WATARI.modelo);
   c.innerHTML = ANC.cargando ? `<div class="anc-vacio">Abriendo la conversación…</div>`
     : (ANC.msgs.length ? ANC.msgs.map(m=>`<div class="anc-msg ${m.rol}">${m.rol==='assistant'?`<span class="anc-quien">${RY_LED}Watari</span>`:''}${watariMd(m.texto)}</div>`).join('')
       : `<div class="anc-vacio"><b>${esc(ANC.etiqueta)}</b><span>Pregúntame lo que no entiendas, pídeme un ejemplo, que te explique una demostración o que te ponga a prueba. Recuerdo lo que conversamos aquí.</span></div>`)
@@ -104,7 +104,7 @@ async function watariEnviar(){
   const t=document.getElementById('anc-texto'), mensaje=(t?.value||'').trim();
   if(!mensaje || ANC.ocupado) return;
   t.value=''; ANC.msgs.push({ rol:'user', texto:mensaje }); ANC.ocupado=true; watariPintar();
-  const { data, error }=await watariLlamar({ modo:'chat', hilo:ANC.hilo, contexto:ANC.contexto, mensaje });
+  const { data, error }=await watariLlamar({ modo:'chat', hilo:ANC.hilo, contexto:[ANC.contexto, 'Su estado general:\n'+watariEstado()].filter(Boolean).join('\n\n'), mensaje });
   ANC.ocupado=false;
   if(error){ ANC.msgs.push({ rol:'assistant', texto:`No pude responder: ${error}` }); }
   else ANC.msgs.push({ rol:'assistant', texto:data.texto });
@@ -154,4 +154,132 @@ function watariCorregirTexto(){
   watariAbrir(`Corrige mi texto en inglés. Consigna: "${consigna}"\n\nMarca cada error, dame la forma correcta y la regla en una línea. Al final, una versión pulida.\n\n${t}`);
 }
 
+/* ============================================================
+   SUPERPODERES
+   - watariEstado(): todo tu avance en un resumen corto (la U, Inglés,
+     chispas, los L en escena y las fechas que vienen), para que Watari
+     sepa dónde estás aunque le hables desde otra habitación.
+   - La nota del día en Hoy, escrita por Watari (una vez al día).
+   - Chispas: Watari conecta cada chispa nueva y le sugiere destino.
+   - El modelo de Claude que usa Watari, elegido en Configuración.
+   ============================================================ */
+const WATARI = { modelo:'claude-opus-5-5', perfil:'', nota:null, notaPedida:false, cargado:false };
+const WATARI_MODELOS = [
+  { id:'claude-fable-5-2', nom:'Fable 5.2', d:'El más capaz de Claude. Piensa más hondo; tarda un poco más y cuesta el doble que Opus.' },
+  { id:'claude-opus-5-5', nom:'Opus 5.5', d:'Muy capaz y más ágil: el equilibrio. Viene por defecto.' },
+  { id:'claude-sonnet-5-5', nom:'Sonnet 5.5', d:'El más rápido; cuesta la mitad que Opus. Bueno para conversar, menos fino en demostraciones.' },
+];
+const watariModeloNom = id => (WATARI_MODELOS.find(m=>m.id===id)||WATARI_MODELOS[1]).nom;
+const watariDemo = () => typeof RYU_DEMO!=='undefined' && RYU_DEMO;
+
+async function watariAjustesLoad(){
+  if(watariDemo()) return {};
+  const db=getDb(); if(!db) return {};
+  const { data, error }=await db.from('watari_ajustes').select('clave,valor');
+  if(error){ if(!esSinTabla(error)) console.error('watariAjustesLoad:',error); return {}; }
+  const v=k=>(data||[]).find(x=>x.clave===k)?.valor||'';
+  if(WATARI_MODELOS.some(m=>m.id===v('modelo'))) WATARI.modelo=v('modelo');
+  WATARI.perfil=v('perfil');
+  try{ WATARI.nota=JSON.parse(v('nota_hoy')||'null'); }catch(e){ WATARI.nota=null; }
+  WATARI.cargado=true; return {};
+}
+
+function watariEstado(){
+  const L=[];
+  L.push('Ahora: '+new Date().toLocaleString('es-CL',{ weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'America/Santiago' }));
+  try{
+    if(typeof CARRERAS!=='undefined' && typeof uCarrera==='function'){
+      Object.keys(CARRERAS).forEach(cid=>{
+        const car=CARRERAS[cid], s=uCarrera(cid);
+        const curso=s.est.filter(x=>x.e.estado==='curso').map(x=>`${x.r.cod} ${x.r.nom} (unidades listas ${x.e.listas}/${x.e.n}, mejor prueba ${x.e.prueba===null?'sin rendir':notaTxt(x.e.prueba)})`);
+        L.push(`${car.nombre}: ${s.cred}/${s.credTot} créditos, ${s.ap} ramos aprobados${s.prom!==null?`, promedio ${notaTxt(s.prom)}`:''}.${curso.length?' En curso: '+curso.join('; ')+'.':''}${s.siguiente?` Lo que sigue: ${s.siguiente.r.cod} ${s.siguiente.r.nom}.`:''}`);
+      });
+      const ult=(U.reg||[]).slice(-10).reverse().map(x=>`${x.dia} ${x.ramo}${x.unidad!=null?' U'+(x.unidad+1):''} ${x.tipo}${x.nota!=null?' nota '+notaTxt(+x.nota):''}`);
+      if(ult.length) L.push('Actividad reciente en la U: '+ult.join(' · ')+'.');
+    }
+  }catch(e){ console.error('watariEstado U:',e); }
+  try{
+    if(typeof IN!=='undefined' && typeof inRacha==='function'){
+      const r=inRacha(), mods=['gramatica','vocabulario','lectura','pronunciacion','escucha','escritura','canciones'];
+      const prec=mods.map(m=>{ const p=inPrecision(m,30); return p.tot?`${m} ${p.pct} % (${p.tot} ítems)`:null; }).filter(Boolean);
+      const debiles=GRAMATICA.map(t=>({ t, p:inPrecision('gramatica',60,t.id) })).filter(x=>x.p.tot>=5).sort((a,b)=>a.p.pct-b.p.pct).slice(0,3).map(x=>`${x.t.titulo} ${x.p.pct} %`);
+      L.push(`Inglés: racha de ${r.n} ${r.n===1?'día':'días'}${r.hoy?' (hoy ya estudió)':' (hoy todavía no)'}, récord ${inRecord()}, ${inMinutos(-6)} min en los últimos 7 días, ${inTarjetasPendientes()} tarjetas para hoy, ${IN.palabras.length} palabras propias.`
+        +(prec.length?' Precisión en 30 días: '+prec.join(', ')+'.':' Sin ejercicios en los últimos 30 días.')
+        +(debiles.length?' Temas de gramática más débiles: '+debiles.join(', ')+'.':'')
+        +(IN.canciones.length?' Canciones en trabajo: '+IN.canciones.map(c=>c.titulo+(c.artista?' ('+c.artista+')':'')).join(', ')+'.':''));
+    }
+  }catch(e){ console.error('watariEstado Inglés:',e); }
+  try{
+    if(typeof CHISPAS!=='undefined'){
+      const v=CHISPAS.filter(c=>c.estado==='viva').length;
+      L.push(`Chispas: ${CHISPAS.length} en total, ${v} vivas.`+(CHISPAS.length?' Las últimas: '+CHISPAS.slice(0,3).map(c=>`«${recorte(c.texto,140)}»`).join(' · '):''));
+    }
+    if(typeof LS!=='undefined') L.push('Los L en escena: '+LS.filter(l=>l.escena).map(l=>`${l.nombre} (próximo paso: ${l.paso})`).join('; ')+'.');
+    if(typeof FECHAS_MUNDO!=='undefined'){
+      const f=FECHAS_MUNDO.map(x=>({ ...x, n:diasHasta(x.iso) })).filter(x=>x.n>=0).sort((a,b)=>a.n-b.n).slice(0,3);
+      if(f.length) L.push('Fechas que vienen: '+f.map(x=>x.txt(x.n)).join(' '));
+    }
+  }catch(e){ console.error('watariEstado chispas:',e); }
+  return L.join('\n');
+}
+
+/* ---------- la nota del día en Hoy ---------- */
+function watariNotaHoy(){
+  if(watariDemo() || !WATARI.cargado) return '';
+  if(WATARI.nota && WATARI.nota.dia===inDia()) return esc(WATARI.nota.texto);
+  if(!WATARI.notaPedida){
+    WATARI.notaPedida=true;
+    watariLlamar({ modo:'nota', dia:inDia(), contexto:watariEstado() }).then(({ data, error })=>{
+      if(error){ console.error('Nota de Watari:',error); return; }
+      WATARI.nota=data;
+      const el=document.querySelector('.ry-watari');
+      if(el){ el.style.opacity='0'; setTimeout(()=>{ el.textContent=data.texto; el.style.opacity=''; },220); }
+    });
+  }
+  return '';
+}
+
+/* ---------- chispas: Watari las conecta ---------- */
+async function watariConectarChispa(id, b){
+  const c=(typeof CHISPAS!=='undefined'?CHISPAS:[]).find(x=>String(x.id)===String(id));
+  if(!c || watariDemo() || c._conectando) return;
+  c._conectando=true;
+  if(b){ b.disabled=true; b.textContent='Watari está conectando…'; }
+  const { data, error }=await watariLlamar({ modo:'chispa', id:c.id, texto:c.texto, fuente:c.fuente||'', contexto:watariEstado() });
+  c._conectando=false;
+  if(error){ if(b&&b.isConnected){ b.disabled=false; b.textContent='Conectar con Watari'; } showToast('Watari no conectó la chispa: '+error); return; }
+  c.watari=data.watari; if(!c.l_id && data.l && data.l!=='ninguno') c.l_id=data.l;
+  // vuelve a dibujar solo si se ve una chispa y no estás escribiendo en la página
+  const a=document.activeElement, escribiendo=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.view-in');
+  if(document.querySelector('.ry-chispa') && !escribiendo) rerender();
+  showToast('Watari conectó tu chispa');
+}
+
+/* ---------- Configuración: el modelo y lo que Watari sabe de ti ---------- */
+function watariConfigHtml(){
+  const off = watariDemo();
+  return `<div class="sec-title">WATARI</div>
+    <div class="grid">
+      <div class="card c-12 wa-card">
+        ${cl('MODELO','CLAUDE')}
+        <p class="wa-nota">Watari es Claude, de Anthropic. Elige con qué modelo piensa. Cuando Anthropic saque uno nuevo, Claude Code lo suma aquí.</p>
+        <div class="wa-modelos">${WATARI_MODELOS.map(m=>`<button type="button" class="wa-modelo${WATARI.modelo===m.id?' on':''}" aria-pressed="${WATARI.modelo===m.id}" ${off?'disabled':''} onclick="watariElegirModelo('${m.id}',this)"><span class="k">${WATARI.modelo===m.id?RY_LED+'En uso':'Elegir'}</span><b>${m.nom}</b><span class="d">${m.d}</span></button>`).join('')}</div>
+      </div>
+      <div class="card c-12 wa-card">
+        ${cl('LO QUE SABE DE TI','PERFIL')}
+        ${WATARI.perfil?`<div class="wa-perfil">${watariMd(WATARI.perfil)}</div>`:`<p class="wa-nota">Todavía no arma tu perfil. Se escribe solo mientras conversan: lo que aprende de ti en un tema lo usa en todos.</p>`}
+      </div>
+    </div>`;
+}
+async function watariElegirModelo(id, b){
+  if(watariDemo() || WATARI.modelo===id) return;
+  const db=getDb(); if(!db){ showToast('La librería de Supabase no cargó'); return; }
+  if(b) b.disabled=true;
+  const { error }=await db.from('watari_ajustes').upsert({ clave:'modelo', valor:id, updated_at:new Date().toISOString() });
+  if(error){ console.error('watariElegirModelo:',error); if(b) b.disabled=false; showToast('No se guardó: '+error.message); return; }
+  WATARI.modelo=id; rerender(); showToast('Watari ahora piensa con '+watariModeloNom(id));
+}
+
 watariMontar();
+// si la app ya dibujó Configuración antes de que cargara este archivo, la vuelve a dibujar
+if(typeof currentPage!=='undefined' && currentPage==='configuracion') rerender();

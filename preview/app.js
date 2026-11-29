@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V37';
+const RYU_VERSION = 'V38';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 22:59';
+const RYU_FECHA = '28.11.2026 23:25';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -664,7 +664,7 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
-  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({})]);
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({}), typeof watariAjustesLoad==='function'?watariAjustesLoad():Promise.resolve({})]);
   go(currentPage||'dashboard');
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
   if(rm.error) showToast('No se pudieron cargar tus datos: '+rm.error);
@@ -1538,6 +1538,7 @@ se hace camino al andar.</blockquote><figcaption class="quote-by" style="justify
         <button class="btn accent" id="cfg-pk-btn" onclick="registrarPasskey()" ${hayPasskeys()?'':'disabled'}>Registrar este dispositivo</button>
       </div>
     </div>
+    ${typeof watariConfigHtml==='function'?watariConfigHtml():''}
   `,
 };
 
@@ -1650,6 +1651,8 @@ async function guardarChispa(pre){
   }
   CHISPAS.unshift(data); CHISPAS_ESTADO='ok';
   rerender(); showToast('Chispa guardada');
+  // Watari la conecta en segundo plano con tus otras chispas y lo que estudias
+  if(typeof watariConectarChispa==='function') watariConectarChispa(data.id);
 }
 async function chispaEstado(id, estado){
   const c=CHISPAS.find(x=>String(x.id)===String(id)); if(!c) return;
@@ -1683,11 +1686,13 @@ function chispaItem(c, o={}){
   const acc = !o.acciones ? '' : (
     (c.estado==='viva'?`<button type="button" class="btn sm" onclick="chispaEstado('${c.id}','cosechada')">Cosechar</button>`:'')+
     (c.estado==='cosechada'?`<button type="button" class="btn sm" onclick="chispaEstado('${c.id}','obra')">Ya es obra</button>`:'')+
+    (!c.watari && CHISPAS_ESTADO==='ok' && typeof watariConectarChispa==='function' ? `<button type="button" class="btn sm anc-btn" ${c._conectando?'disabled':''} onclick="watariConectarChispa('${c.id}',this)">${c._conectando?'Watari está conectando…':'Conectar con Watari'}</button>`:'')+
     `<button type="button" class="btn sm ghost" onclick="chispaSoltar('${c.id}',this)">Soltar</button>`);
   return `<div class="ry-chispa">
     <div class="ry-chispa-b">
       <div class="ry-chispa-t">${esc(c.texto)}</div>
       ${c.conexion?`<div class="ry-chispa-c"><b>Conexión</b>${esc(c.conexion)}</div>`:''}
+      ${c.watari?`<div class="ry-chispa-c ry-chispa-w"><b>${RY_LED}Watari</b>${esc(c.watari)}</div>`:''}
       ${meta.length?`<div class="ry-chispa-m">${meta.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
       ${ec.length?`<div class="ry-chispa-eco">${RY_LED}<span>Se toca con ${ec.map(e=>`«${esc(recorte(e.o.texto,46))}»`).join(' y ')} · ${esc(ec[0].com.slice(0,3).join(', '))}</span></div>`:''}
     </div>
@@ -1730,6 +1735,9 @@ function convCard(c, corto){
   </section>`;
 }
 function notaDeWatari(){
+  // la escribe Watari una vez al día; mientras llega, la nota de siempre
+  const w = typeof watariNotaHoy==='function' ? watariNotaHoy() : '';
+  if(w) return w;
   const d=diaDelAnio();
   const prox=FECHAS_MUNDO.map(f=>({ ...f, n:diasHasta(f.iso) })).filter(f=>f.n>=0).sort((a,b)=>a.n-b.n)[0];
   if(prox && (prox.n<=7 || (prox.n<=30 && d%2===0))) return prox.txt(prox.n);
