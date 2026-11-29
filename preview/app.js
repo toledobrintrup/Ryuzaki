@@ -3,8 +3,8 @@
    ============================================================ */
 
 /* ============================================================
-   LA PLANTA · seis habitaciones
-   01 Hoy (la nota del anciano) · 02 La U · 03 Los L · 04 Salud · 05 Legado · 06 Guarida
+   LA PLANTA · siete habitaciones
+   01 Hoy (la nota del anciano) · 02 La U · 03 Inglés · 04 Los L · 05 Salud · 06 Legado · 07 Guarida
    Las secciones antiguas siguen vivas dentro de una habitación (OCULTAS):
    se llega a ellas desde su L o su facultad, no desde el menú.
    ============================================================ */
@@ -94,7 +94,7 @@ const FACULTADES = [
   { id:'filosofia',   nombre:'Filosofía y Teología',   glyph:'libro', ruta:'filosofia',
     lineas:'Aquino, Agustín y Juan Pablo II · existencialismo y estoicismo · filosofía contemporánea' },
   { id:'idiomas',     nombre:'Idiomas',                glyph:'habla', ruta:'ingles',
-    lineas:'Inglés' },
+    lineas:'Inglés, con su propia habitación: teoría, ejercicios, lectura, voz y canciones' },
   { id:'musica',      nombre:'Música',                 glyph:'nota',  ruta:'fac-musica',
     lineas:'Armonía tonal y moderna · contrapunto · composición · arreglo · piano, bajo y guitarra',
     desc:'La música se estudia de por vida. Estas cátedras no se aprueban: se profundizan.',
@@ -131,6 +131,17 @@ const ROOMS = [
       { id:'facultades', label:'Facultades' },
       { id:'convenios',  label:'Convenios' },
   ]},
+  { id:'ingles',    label:'Inglés',  area:'ingles', kids:[
+      { id:'in-sesion',    label:'Sesión del día' },
+      { id:'in-grama',     label:'Gramática' },
+      { id:'in-vocab',     label:'Vocabulario' },
+      { id:'in-lee',       label:'Lectura' },
+      { id:'in-canciones', label:'Canciones' },
+      { id:'in-pronun',    label:'Pronunciación' },
+      { id:'in-escucha',   label:'Escucha' },
+      { id:'in-escribe',   label:'Escritura' },
+      { id:'in-rachas',    label:'Rachas' },
+  ]},
   { id:'ele',       label:'Los L',   area:'ele', kids:
       L_GRUPOS.flatMap(([g,a])=>[{ sub:g, area:a }, ...LS.filter(l=>l.grupo===g).map(l=>({ id:l.id, label:l.nombre }))]) },
   { id:'salud',     label:'Salud',   area:'salud', kids:[
@@ -149,7 +160,6 @@ const ROOMS = [
 /* secciones que no van en el menú: viven dentro de su pieza (parent) */
 const OCULTAS = {
   filosofia:    { parent:'facultades',      label:'Filosofía y Teología' },
-  ingles:       { parent:'facultades',      label:'Idiomas' },
   'fac-musica': { parent:'facultades',      label:'Música' },
   interprete:   { parent:'facultades',      label:'Música · Práctica' },
   bajo:         { parent:'facultades',      label:'Música · Bajo' },
@@ -170,11 +180,11 @@ const OCULTAS = {
 };
 /* tableros que todavía muestran cifras de ejemplo: llevan aviso arriba */
 const EJEMPLO = new Set(['fin-pers','finanzas','futuro','bosquemar','construcc','musica','mix','contenido',
-  'ingles','interprete','bajo','piano','guitarra','filosofia','manos-obra']);
+  'interprete','bajo','piano','guitarra','filosofia','manos-obra']);
 
 /* color de cada habitación (ver styles.css). Los demás son de las secciones antiguas */
 const AREA = {
-  hoy:'var(--led)', u:'var(--area-aprendizaje)', ele:'var(--area-creativo)', salud:'var(--area-finanzas)',
+  hoy:'var(--led)', u:'var(--area-aprendizaje)', ingles:'var(--area-ingles)', ele:'var(--area-creativo)', salud:'var(--area-finanzas)',
   legado:'var(--rojo)', guarida:'var(--area-personal)',
   finanzas:'var(--area-finanzas)', personal:'var(--area-personal)', negocios:'var(--area-negocios)',
   creativo:'var(--area-creativo)', aprendizaje:'var(--area-aprendizaje)', sistema:'var(--ink-faint)',
@@ -199,9 +209,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V32';
+const RYU_VERSION = 'V33';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 20:52';
+const RYU_FECHA = '28.11.2026 21:34';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -650,7 +660,7 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
-  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad()]);
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({})]);
   go(currentPage||'dashboard');
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
   if(rm.error) showToast('No se pudieron cargar tus datos: '+rm.error);
@@ -988,6 +998,7 @@ const PAGES = {
       <section class="card stack" style="flex:1 1 300px;justify-content:space-between">${cierreDelDia()}</section>
     </div>
 
+    ${typeof inLineaHoy==='function'?inLineaHoy():''}
     <div class="ry-quiet">${sq('salud')}<span class="k">Salud</span><span class="t">Medicamentos, horas y exámenes sin registrar. Apple Health y Oura sin conectar.</span><a href="#" onclick="go('salud');return false">Abrir →</a></div>`;
   },
 
@@ -1171,38 +1182,6 @@ const PAGES = {
   </div>`,
 
   /* ---------------- APRENDER INGLÉS ---------------- */
-  ingles:()=>`
-  ${head('APRENDIZAJE · IDIOMA','Aprender Inglés','Camino a la fluidez: nivel, vocabulario, práctica diaria y plan de estudio.',[btn('Flashcards'),btn('Práctica diaria','accent')])}
-  <div class="grid">
-    ${kpi('NIVEL · CEFR','B2','rumbo a C1','up','c-3')}${kpi('RACHA','34d','récord','up','c-3')}${kpi('VOCABULARIO','2.480','palabras','up','c-3')}${kpi('HORAS/SEM','6,5','1,2','up','c-3')}
-
-    <div class="card c-6 row-2">${cl('HABILIDADES','CEFR')}${prog('Listening',78)}${prog('Speaking',62)}${prog('Reading',86)}${prog('Writing',70)}${prog('Grammar',75)}${prog('Vocabulary',82)}</div>
-    <div class="card c-6">${cl('PRÁCTICA · 30 DÍAS','MIN/DÍA')}${spark([30,42,38,50,46,60,55,48,65,70,62,75,68,80,72,85],15)}<div class="metric-sub" style="margin-top:14px">Promedio 56 min/día · mejor racha del trimestre</div></div>
-    <div class="card c-6">${cl('CONSTANCIA','HÁBITO')}<div style="margin:4px 0 14px">${heat(60)}</div><div class="kpi-row"><div class="kpi"><div class="k-val">34</div><div class="k-lab">RACHA</div></div><div class="kpi"><div class="k-val">96%</div><div class="k-lab">CONSTANCIA</div></div><div class="kpi"><div class="k-val">128</div><div class="k-lab">LECCIONES</div></div></div></div>
-
-    <div class="card c-8">${cl('VOCABULARIO RECIENTE','')}${table(['PALABRA','SIGNIFICADO','EJEMPLO','DOMINIO'],[
-      ['Leverage','Apalancar / influencia','"Leverage your skills"','<span class="pos">Alto</span>'],
-      ['Thorough','Minucioso','"A thorough review"','Medio'],
-      ['Endeavor','Esfuerzo / empresa','"A new endeavor"','Medio'],
-      ['Resilient','Resiliente','"A resilient system"','<span class="pos">Alto</span>'],
-      ['Compelling','Convincente','"A compelling story"','Bajo'],
-    ])}</div>
-    <div class="card c-4">${cl('HOY','PLAN')}<div class="list">${li('','Lección 129 — Conditionals','Gramática','a')}${li('','15 flashcards','Vocabulario','w')}${li('','Shadowing 10 min','Speaking','w')}${li('','Podcast en inglés','Listening','')}</div></div>
-
-    <div class="card c-12">${cl('PLAN DE ESTUDIO','RUMBO A C1')}${prog('Módulo: Advanced Grammar',64)}${prog('Módulo: Business English',48)}${prog('Módulo: Pronunciation',72)}${prog('Módulo: Idioms & Phrasal Verbs',40)}</div>
-  </div>
-
-  <div class="sec-title">APRENDER · RECURSOS & LECTURA</div>
-  <div class="grid">
-    ${art('GRAMÁTICA','Conditionals sin dolor: los 4 tipos','Zero, first, second y third conditional con ejemplos reales del día a día.','9 min · GUÍA')}
-    ${art('VOCABULARIO','Phrasal verbs que sí se usan','Los 30 phrasal verbs más frecuentes en conversación y trabajo.','8 min · LISTA')}
-    ${art('BUSINESS','Inglés para reuniones y correos','Frases listas para sonar profesional y claro en contextos de negocio.','10 min · ARTÍCULO')}
-    ${art('PRONUNCIACIÓN','Los sonidos que el español no tiene','TH, schwa y vocales largas/cortas: cómo entrenarlos.','7 min · TUTORIAL')}
-    ${art('LISTENING','Entender inglés a velocidad real','Conexiones, reducciones y shadowing para destrabar el oído.','9 min · MÉTODO')}
-    ${art('HÁBITO','30 minutos al día que sí funcionan','Una rutina simple y sostenible para avanzar de B2 a C1.','6 min · APUNTES')}
-  </div>`,
-
-  /* ---------------- INTÉRPRETE (overview) ---------------- */
   interprete:()=>`
   ${head('APRENDIZAJE · MÚSICA','Intérprete','Tu faceta de músico ejecutante. Bajo, piano y guitarra: técnica, repertorio y práctica.',[btn('Metrónomo'),btn('+ Sesión','accent')])}
   <div class="grid">
@@ -1853,6 +1832,7 @@ function facPage(fid){
     </section>
   </div>
   ${conv.length?`${rySec('Convenio',['u'],['Todos los convenios →','convenios'])}<div class="ry-grid-2">${conv.map(c=>convCard(c)).join('')}</div>`:''}
+  ${typeof inLecturasDe==='function'&&inLecturasDe(fid).length?`<div class="ry-quiet">${sq('ingles')}<span class="k">En inglés</span><span class="t">${inLecturasDe(fid).map(l=>l.titulo).join(' · ')}</span><a href="#" onclick="inVerLecturas('${fid}');return false">Leer →</a></div>`:''}
   ${f.practica?`<div class="ry-quiet">${sq('u')}<span class="k">Práctica</span><span class="t">Técnica, repertorio y horas al instrumento. Cifras de ejemplo.</span><a href="#" onclick="go('${f.practica[1]}');return false">${f.practica[0]} →</a></div>`:''}`;
 }
 function saludCard(t, d, estado='Sin registrar'){
