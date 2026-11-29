@@ -949,6 +949,30 @@ select.form-input{ -webkit-appearance:none; appearance:none; cursor:pointer; pad
 @media(max-width:820px){ .anc-boton{ right:14px; bottom:52px; } .anc-boton span{ display:none; } }
 
 /* ============================================================
+   EL RIEL (pantallas de más de 820 px)
+   El menú queda como una franja con el logo y los números y colores
+   de las habitaciones. Al pasar el mouse se abre por encima, sin mover
+   la pantalla. En el iPad se abre tocando el logo.
+   ============================================================ */
+@media(min-width:821px){
+  :root{ --rail:76px; --rail-abierto:268px; }
+  .app{ grid-template-columns:var(--rail) 1fr; }
+  .sidebar{ position:relative; z-index:150; width:var(--rail); padding:24px 10px 16px; overflow:hidden; transition:width .28s cubic-bezier(.2,.7,.2,1), background .28s, box-shadow .28s; }
+  .sidebar.abierto{ width:var(--rail-abierto); background:rgba(246,247,249,.95); box-shadow:0 0 0 .5px rgba(18,20,23,.1), 28px 0 56px -28px rgba(18,20,23,.32); }
+  .sidebar .logo{ padding:4px 5px; }
+  .sidebar .nav{ overflow-x:hidden; }
+  .sidebar .nav-item{ white-space:nowrap; }
+  .sidebar .ni-label{ min-width:0; overflow:hidden; }
+  .sidebar .logo-text,.sidebar .ni-label,.sidebar .ni-caret,.sidebar .nav-item.active::after{ transition:opacity .2s ease; }
+  .sidebar:not(.abierto) .logo-text,.sidebar:not(.abierto) .ni-label,.sidebar:not(.abierto) .ni-caret,.sidebar:not(.abierto) .nav-item.active::after{ opacity:0; }
+  .sidebar.abierto .logo-text,.sidebar.abierto .ni-label{ transition-delay:.08s; }
+  .sidebar:not(.abierto) .nav-children{ max-height:0; padding:0; }
+  /* simetría: el mismo aire a la derecha que ocupa el riel, para que la pantalla quede centrada */
+  .view{ padding-right:var(--rail); }
+}
+@media(min-width:821px) and (max-width:1199px){ .view{ padding-right:0; } }
+
+/* ============================================================
    PANTALLAS CHICAS
    ============================================================ */
 /* ventanas angostas: el dólar y el clima ceden espacio para que el nombre de la sección no se corte */
