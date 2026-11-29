@@ -4,14 +4,14 @@
 
 /* ============================================================
    LA PLANTA · siete habitaciones
-   01 Hoy (la nota del anciano) · 02 La U · 03 Inglés · 04 Los L · 05 Salud · 06 Legado · 07 Guarida
+   01 Hoy (la nota de Watari) · 02 La U · 03 Inglés · 04 Los L · 05 Salud · 06 Legado · 07 Guarida
    Las secciones antiguas siguen vivas dentro de una habitación (OCULTAS):
    se llega a ellas desde su L o su facultad, no desde el menú.
    ============================================================ */
 
 /* Los L: cada versión de ti con su obra.
-   acervo = lo que ya existe (dato tuyo) · paso = sugerencia del anciano, se cambia contigo
-   propuesta = nombre que sugirió el anciano y falta que confirmes */
+   acervo = lo que ya existe (dato tuyo) · paso = sugerencia de Watari, se cambia contigo
+   propuesta = nombre que sugirió Watari y falta que confirmes */
 const LS = [
   { id:'l-compositor', nombre:'L-Compositor', grupo:'Crear', glyph:'nota', escena:true,
     mision:'Componer y arreglar: que lo que suena en tu cabeza quede escrito y grabado.',
@@ -115,7 +115,7 @@ const CONVENIOS = [
     fechas:[['Cierre de inscripción','2027-01-12'],['Inicio','2027-01-30']],
     nota:'Se puede tomar como módulo suelto, sin entrar al grado completo (BSc Mathematics, Q31). Precio en Inglaterra: £2.044; desde Chile hay que revisarlo en la página del módulo.' },
 ];
-/* fechas del mundo: no son cercos tuyos, son plazos de afuera. El anciano solo avisa */
+/* fechas del mundo: no son cercos tuyos, son plazos de afuera. Watari solo avisa */
 const FECHAS_MUNDO = [
   { iso:'2026-12-18', txt:n=> n===0 ? 'Hoy cierran las becas de la UAI. Tu regla: primero la U, después la matrícula.'
                                     : `${n===1?'Falta 1 día':`Faltan ${n} días`} para que cierren las becas de la UAI. Tu regla: primero la U, después la matrícula.` },
@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V36';
+const RYU_VERSION = 'V37';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 22:40';
+const RYU_FECHA = '28.11.2026 22:59';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -967,7 +967,7 @@ async function submitMaoEntry(){
    ============================================================ */
 const PAGES = {
 
-  /* ---------------- HOY · la nota del anciano ---------------- */
+  /* ---------------- HOY · la nota de Watari ---------------- */
   dashboard:()=>{
     const now=new Date(), h=now.getHours();
     const oro = HORAS_ORO.includes(h);
@@ -979,7 +979,7 @@ const PAGES = {
       ${ryMark(176,h)}
       <div class="ry-greeting-day"><span>${DIAS[now.getDay()]}</span>${RY_LED}<span>${fecha}</span></div>
       <h1 class="ry-ink">${saludo}, Gabriel.</h1>
-      <p class="ry-anciano">${notaDelAnciano()}</p>
+      <p class="ry-watari">${notaDeWatari()}</p>
       ${oro?'<span class="ry-note oro">Horas de oro · La guarida está abierta</span>':''}
     </section>
 
@@ -1586,7 +1586,7 @@ function chispasAvisoCard(){
   return '';
 }
 
-/* el anciano escucha: dos chispas se tocan si comparten palabras con peso */
+/* Watari escucha: dos chispas se tocan si comparten palabras con peso */
 const STOP = new Set(('porque sobre entre desde hasta donde cuando como estos estas todos todas pero tambien mucho mucha muchos muchas '+
   'tiene tengo tienen puede pueden solo cada otra otro otros otras mismo misma algo nada siempre nunca porque ahora antes despues '+
   'video videos libro hablar dice decir hacer hecho sobre gente cosas cosa manera forma quiero quiere sería seria estaba estoy').split(' '));
@@ -1729,7 +1729,7 @@ function convCard(c, corto){
     ${corto?'':`<p class="ry-small ry-soft" style="margin:0;line-height:1.6">${c.nota}</p>`}
   </section>`;
 }
-function notaDelAnciano(){
+function notaDeWatari(){
   const d=diaDelAnio();
   const prox=FECHAS_MUNDO.map(f=>({ ...f, n:diasHasta(f.iso) })).filter(f=>f.n>=0).sort((a,b)=>a.n-b.n)[0];
   if(prox && (prox.n<=7 || (prox.n<=30 && d%2===0))) return prox.txt(prox.n);
@@ -1746,7 +1746,7 @@ function pistaDelDia(){
   const n=CHISPAS.length;
   if(n<3){
     let dots=''; for(let i=0;i<3;i++) dots+=`<i class="ry-dot${i<n?' on':''}"></i>`;
-    return `<p class="ry-body" style="font-size:16px;margin:0">Todavía no hay pista. Con tres chispas, el anciano empieza a ver lo que se repite sin que lo notes.</p>
+    return `<p class="ry-body" style="font-size:16px;margin:0">Todavía no hay pista. Con tres chispas, Watari empieza a ver lo que se repite sin que lo notes.</p>
       <div style="display:flex;align-items:center;gap:14px;margin-top:auto"><span class="ry-dots lg">${dots}</span><span class="ry-small ry-muted">${n} de 3 chispas</span></div>`;
   }
   const top=palabraQueSeRepite();
@@ -1795,13 +1795,13 @@ function lPage(l){
     <section class="card featured stack" style="flex:3 1 460px">
       <div class="ry-head">${ryLabel('Próximo paso','ele')}${l.escena?ryStatus('En escena','vivo'):ryStatus('En la guarida')}</div>
       <h2 class="ry-headline ry-ink">${esc(l.paso)}</h2>
-      <span class="ry-small ry-muted" style="margin-top:auto">Sugerencia del anciano. Cámbiala cuando quieras.</span>
+      <span class="ry-small ry-muted" style="margin-top:auto">Sugerencia de Watari. Cámbiala cuando quieras.</span>
     </section>
     <section class="card stack" style="flex:2 1 300px">
       ${ryLabel('Lo que ya existe','ele')}
       ${l.acervo.length?`<div class="ry-specs">${l.acervo.map(a=>`<div><span>${a[0]}</span><span>${a[1]}</span></div>`).join('')}</div>`
         :emptyState('Por contar','Lo que ya tienes hecho en este rol lo anotamos juntos.')}
-      ${l.propuesta?'<span class="ry-small ry-muted" style="margin-top:auto">El nombre lo propuso el anciano. Falta tu sí.</span>':''}
+      ${l.propuesta?'<span class="ry-small ry-muted" style="margin-top:auto">El nombre lo propuso Watari. Falta tu sí.</span>':''}
     </section>
   </div>
   ${rySec('La obra',['ele'])}
@@ -1886,13 +1886,13 @@ Object.assign(PAGES, {
   chispas:()=>{
     const pre=chispaPreset; chispaPreset={};
     return `
-    ${head('La U','Chispas','Lo que te voló la cabeza. El anciano lo conecta; tú decides cuándo y en qué L se vuelve obra.',[])}
+    ${head('La U','Chispas','Lo que te voló la cabeza. Watari lo conecta; tú decides cuándo y en qué L se vuelve obra.',[])}
     ${chispasAvisoCard()}
     <div class="ry-row">
       <section class="card featured stack" style="flex:2 1 400px;align-self:flex-start">${ryLabel('Nueva chispa','u')}${chispaForm('ch-',{full:true,l:pre.l,fac:pre.fac})}</section>
       <section class="card" style="flex:3 1 460px">
         <div class="ry-head" style="margin-bottom:4px">${ryLabel('Todas','u')}${ryFig(String(CHISPAS.length),'sm',{mx:true,tone:'tenue',style:'font-size:16px'})}</div>
-        ${CHISPAS.length?CHISPAS.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas todavía','Cuando guardes la primera, aparece aquí. Con tres, el anciano empieza a buscar lo que se repite.')}
+        ${CHISPAS.length?CHISPAS.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas todavía','Cuando guardes la primera, aparece aquí. Con tres, Watari empieza a buscar lo que se repite.')}
       </section>
     </div>`;
   },
@@ -1926,7 +1926,7 @@ Object.assign(PAGES, {
     ${roomHead('L','Los L.','Cada versión de ti, con su obra. Aquí no se cuenta el esfuerzo: se cuenta lo que existe.')}
     <div class="ry-minis">${ryMini('En escena',String(esc_))}${ryMini('En la guarida',String(LS.length-esc_))}${ryMini('Obras',String(obras))}</div>
     ${L_GRUPOS.map(([g,a])=>`${rySec(g,[a])}<section class="ry-grid-4">${LS.filter(l=>l.grupo===g).map(l=>lCard(l)).join('')}</section>`).join('')}
-    <div class="ry-quiet">${sq('ele')}<span class="k">Propuestas</span><span class="t">Los nombres y los próximos pasos los sugirió el anciano. Se ajustan contigo.</span></div>`;
+    <div class="ry-quiet">${sq('ele')}<span class="k">Propuestas</span><span class="t">Los nombres y los próximos pasos los sugirió Watari. Se ajustan contigo.</span></div>`;
   },
 
   /* ---------------- 04 · SALUD ---------------- */

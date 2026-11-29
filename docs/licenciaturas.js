@@ -4,7 +4,7 @@
    ramos con prerrequisitos, unidades con lectura obligatoria, guía,
    quiz, problemas de demostración y prueba, notas de 1 a 7 y créditos.
    En paralelo, "El borde": lo avanzado, con un medidor de cuánto te falta.
-   Las mallas son una propuesta del anciano: se ajustan contigo.
+   Las mallas son una propuesta de Watari: se ajustan contigo.
    Tu historia académica vive en Supabase (migrations/006_licenciaturas.sql).
    ============================================================ */
 const UP = (q,sol) => ({ t:'prob', q, sol });
@@ -556,7 +556,7 @@ function licPagina(cid){
   ${uBordeHtml(cid)}
   ${rySec('La biblioteca de la carrera',['u'])}
   <section class="card"><div class="u-libros">${libros.map(uLibro).join('')}</div></section>
-  <div class="ry-quiet">${sq('u')}<span class="k">Malla propuesta</span><span class="t">La armó el anciano con libros reales y un orden de universidad seria. Se ajusta contigo: ramos, libros y ritmo.</span></div>`;
+  <div class="ry-quiet">${sq('u')}<span class="k">Malla propuesta</span><span class="t">La armó Watari con libros reales y un orden de universidad seria. Se ajusta contigo: ramos, libros y ritmo.</span></div>`;
 }
 
 function uRamoPagina(){
@@ -580,7 +580,8 @@ function uRamoPagina(){
       <section class="card stack" style="flex:1 1 360px">
         <div class="ry-head">${ryLabel('02 · Guía de ejercicios','u')}${st.guia?ryStatus('Hecha','ok'):''}</div>
         <p class="ry-body" style="font-size:17px;margin:0">${un.guia}</p>
-        <span class="ry-small ry-muted">En papel. Los que no te salgan, déjalos para el anciano (viene en la fase 2).</span>
+        <span class="ry-small ry-muted">En papel. Los que no te salgan, llévaselos a Watari.</span>
+        ${typeof watariAbrir==='function'?`<button class="btn sm anc-btn" onclick="watariAbrir()">Preguntarle a Watari</button>`:''}
         ${st.guia?'':`<button class="btn" style="margin-top:auto" onclick="uMarcar('${cid}','${cod}',${u},'guia')">Marcar guía hecha</button>`}
       </section>
     </div>
@@ -588,20 +589,20 @@ function uRamoPagina(){
       <section class="card stack" style="flex:1 1 360px">
         <div class="ry-head">${ryLabel('03 · Quiz','u')}${st.quiz===null?ryStatus('Sin rendir'):ryStatus('Mejor nota '+notaTxt(st.quiz),st.quiz>=4?'ok':'due')}</div>
         <p class="ry-small ry-soft" style="margin:0">${un.quiz.length} preguntas corregidas al tiro, con explicación. Nota de 1 a 7 con 60 % de exigencia; se aprueba con 4,0 y vale tu mejor intento.</p>
-        <button class="btn accent" style="margin-top:auto" onclick="uQuiz('${cid}','${cod}',${u})">${st.quiz===null?'Rendir el quiz':'Rendir de nuevo'}</button>
+        <div class="ry-row" style="gap:8px;margin-top:auto"><button class="btn accent" onclick="uQuiz('${cid}','${cod}',${u})">${st.quiz===null?'Rendir el quiz':'Rendir de nuevo'}</button>${typeof watariQuiz==='function'?`<button class="btn anc-btn" onclick="watariQuiz('${cid}','${cod}',${u},'quiz')">Quiz nuevo de Watari</button>`:''}</div>
       </section>
       <section class="card stack" style="flex:1 1 360px">
         <div class="ry-head">${ryLabel('04 · Problemas de demostración','u')}${st.problemas?ryStatus('Trabajados','ok'):''}</div>
-        <p class="ry-small ry-soft" style="margin:0">${un.prob.length} problemas: escribes tu demostración, ves la solución modelo y te calificas con honestidad. Aquí está el músculo de la carrera.</p>
+        <p class="ry-small ry-soft" style="margin:0">${un.prob.length} problemas: escribes tu demostración, ves la solución modelo y te calificas, o dejas que Watari te corrija con nota. Aquí está el músculo de la carrera.</p>
         <button class="btn" style="margin-top:auto" onclick="uProblemas('${cid}','${cod}',${u})">Resolver</button>
       </section>
     </div>
     <div class="ry-quiet">${sq('u')}<span class="k">Siguiente</span><span class="t">${u+1<r.uni.length?`Unidad ${u+2}: ${r.uni[u+1].t}`:'La prueba del ramo'}</span><a href="#" onclick="${u+1<r.uni.length?`uAbrir('${cid}','${cod}',${u+1})`:`uAbrir('${cid}','${cod}')`};return false">Ir →</a></div>`;
   }
   return `${volver}
-  ${head(`${cod} · Semestre ${['I','II','III','IV','V','VI','VII','VIII'][r.sem-1]} · ${r.cred} créditos`, r.nom, r.desc, r.uni?[`<button class="btn accent" onclick="uPrueba('${cid}','${cod}')">Prueba del ramo</button>`]:[])}
+  ${head(`${cod} · Semestre ${['I','II','III','IV','V','VI','VII','VIII'][r.sem-1]} · ${r.cred} créditos`, r.nom, r.desc, r.uni?[...(typeof watariQuiz==='function'?[`<button class="btn anc-btn" onclick="watariQuiz('${cid}','${cod}',null,'prueba')">Prueba nueva de Watari</button>`]:[]),`<button class="btn accent" onclick="uPrueba('${cid}','${cod}')">Prueba del ramo</button>`]:[])}
   ${uAviso()}
-  ${faltan.length?`<div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('sello',36)}<span>El anciano te recomienda aprobar primero ${faltan.map(p=>`<b>${p} ${uRamo(cid,p).nom}</b>`).join(' y ')}. Puedes entrar igual: es un consejo, no un candado.</span></div>`:''}
+  ${faltan.length?`<div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('sello',36)}<span>Watari te recomienda aprobar primero ${faltan.map(p=>`<b>${p} ${uRamo(cid,p).nom}</b>`).join(' y ')}. Puedes entrar igual: es un consejo, no un candado.</span></div>`:''}
   ${inRunHtml()}
   <div class="ry-row">
     <section class="card stack" style="flex:3 1 460px">${ryLabel('Bibliografía obligatoria','u')}${r.lib.length?`<div class="u-libros">${r.lib.map(uLibro).join('')}</div>`:emptyState('Por definir contigo','Este ramo se arma según lo que elijas.')}</section>
@@ -614,7 +615,7 @@ function uRamoPagina(){
   ${rySec('Unidades',['u'])}
   ${r.uni?`<section class="card in-temario">${r.uni.map((un,i)=>{ const st=uUnidad(cid,cod,i);
     return `<a class="in-tema u-uni" href="#" onclick="uAbrir('${cid}','${cod}',${i});return false"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${un.t}</b><span>${un.lect}</span></span><span class="u-checks"><i class="${st.lectura?'on':''}" title="Lectura"></i><i class="${st.guia?'on':''}" title="Guía"></i><i class="${st.quiz!==null&&st.quiz>=4?'on':st.quiz!==null?'mal':''}" title="Quiz"></i><i class="${st.problemas?'on':''}" title="Problemas"></i></span><span class="p">${st.quiz===null?'—':notaTxt(st.quiz)}</span><span class="arr">→</span></a>`; }).join('')}</section>`
-    :`<section class="card stack">${emptyState('Unidades en preparación','La bibliografía ya está definida. Las unidades, con sus lecturas por capítulo, quizzes y problemas, las arma el anciano a medida que avances en la malla.')}</section>`}`;
+    :`<section class="card stack">${emptyState('Unidades en preparación','La bibliografía ya está definida. Las unidades, con sus lecturas por capítulo, quizzes y problemas, las arma Watari a medida que avances en la malla.')}</section>`}`;
 }
 
 /* resumen para la portada de La U */

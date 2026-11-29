@@ -987,7 +987,8 @@ function inItemHtml(it, r, ultimo){
   if(it.t==='prob'){
     if(R.fase==='modelo') return `<div class="in-q in-prob">${it.q}</div>
       <div class="in-modelo"><span class="k">Tu respuesta</span><p class="in-tuya">${esc(R.tuya||'—')}</p><span class="k">Solución modelo</span><div class="in-sol">${it.sol}</div></div>
-      <div class="in-rate"><span class="ry-small ry-muted">Compárala con honestidad:</span><button type="button" class="btn sm accent" onclick="inAuto(true)">Lo tenía</button><button type="button" class="btn sm" onclick="inAuto(false)">A medias</button><button type="button" class="btn sm" onclick="inAuto(false)">No me salió</button></div>`;
+      ${R.correccion ? `${watariCorreccionHtml(R.correccion)}<div class="in-fb-acc"><button type="button" id="in-next" class="btn accent" onclick="inSiguiente()">${R.i===R.items.length-1?'Ver resultado':'Siguiente'} →</button></div>`
+      : `<div class="in-rate"><span class="ry-small ry-muted">Compárala con honestidad:</span><button type="button" class="btn sm accent" onclick="inAuto(true)">Lo tenía</button><button type="button" class="btn sm" onclick="inAuto(false)">A medias</button><button type="button" class="btn sm" onclick="inAuto(false)">No me salió</button>${typeof watariCorregir==='function'&&(R.tuya||'').trim()?`<span class="in-o">o</span><button type="button" class="btn sm anc-btn" ${R.corrigiendo?'disabled':''} onclick="watariCorregir()">${R.corrigiendo?'Watari está leyendo…':'Que lo corrija Watari'}</button>`:''}</div>`}`;
     return `<div class="in-q in-prob">${it.q}</div>
       <form class="in-form col" onsubmit="inVerModelo();return false"><textarea id="in-resp" class="form-input form-textarea in-input in-mate" rows="5" spellcheck="false" placeholder="Escribe tu demostración o tu solución. Si la hiciste en papel, anota aquí lo esencial."></textarea><button type="submit" class="btn accent">Ver la solución</button></form>`;
   }
@@ -1018,7 +1019,7 @@ function inMarcar(ok, extra={}){ const R=IN_RUN, it=R.items[R.i]; R.res[R.i]={ o
 function inSiguiente(){
   const R=IN_RUN; if(!R) return;
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  R.i++; R.fase='q'; R.tuya='';
+  R.i++; R.fase='q'; R.tuya=''; R.correccion=null; R.corrigiendo=false;
   if(R.i>=R.items.length){ inTerminar(); return; }
   inPintar(); inAlEntrar();
 }
@@ -1455,7 +1456,7 @@ Object.assign(PAGES, {
           :emptyState('Primero la letra','Con la letra guardada aparecen los ejercicios: completar versos, decirla en voz alta y sus palabras.')}
       </section>
       <section class="card stack" id="cn-armonia" style="margin-top:var(--gap)">
-        <div class="ry-head">${ryLabel('03 · Armonía','ingles')}<span class="ry-small ry-muted">Tú la sacas; el anciano te devuelve los grados</span></div>
+        <div class="ry-head">${ryLabel('03 · Armonía','ingles')}<span class="ry-small ry-muted">Tú la sacas; Watari te devuelve los grados</span></div>
         <div class="ry-form-row"><div style="flex:1 1 120px"><label class="form-label" for="cn-tonalidad">Tonalidad</label><input id="cn-tonalidad" class="form-input" placeholder="E, F#m, Bb…" value="${esc(c.tonalidad||'')}" oninput="inArmVivo()"></div><div style="flex:1 1 120px"><label class="form-label" for="cn-tempo">Tempo</label><input id="cn-tempo" class="form-input" placeholder="BPM" value="${esc(c.tempo||'')}"></div><div style="flex:1 1 120px"><label class="form-label" for="cn-compas">Compás</label><input id="cn-compas" class="form-input" placeholder="4/4" value="${esc(c.compas||'')}"></div></div>
         <div class="ry-row" style="align-items:stretch">
           <div style="flex:1 1 320px" class="stack"><label class="form-label" for="cn-acordes">Tu transcripción · una sección por línea</label><textarea id="cn-acordes" class="form-input form-textarea in-mono" rows="8" spellcheck="false" autocapitalize="off" placeholder="Intro: E | A | E | A&#10;Verso: E | C#m7 | A | B7&#10;Coro: A | B | G#m7 | C#m7" oninput="inArmVivo()">${esc(c.acordes||'')}</textarea></div>
@@ -1525,7 +1526,7 @@ Object.assign(PAGES, {
         <h2 class="ry-headline ry-ink" id="in-consigna">${esc(CONSIGNAS[(diaDelAnio()+(IN._consigna||0))%CONSIGNAS.length])}</h2>
         <textarea id="in-texto" class="form-input form-textarea in-escrito" rows="8" autocapitalize="sentences" placeholder="Write here…" oninput="inContarEscrito()"></textarea>
         <div class="in-cuenta" id="in-cuenta">0 palabras · 0 conectores</div>
-        <div class="ry-form-foot"><span class="ry-small ry-muted">${inAvisoGuardar()||'Se guarda en tu registro, con la fecha.'}</span><button class="btn accent" onclick="inGuardarEscrito()">Guardar texto</button></div>
+        <div class="ry-form-foot"><span class="ry-small ry-muted">${inAvisoGuardar()||'Se guarda en tu registro, con la fecha.'}</span><div class="ry-row" style="gap:8px">${typeof watariCorregirTexto==='function'?`<button class="btn anc-btn" onclick="watariCorregirTexto()">Que lo corrija Watari</button>`:''}<button class="btn accent" onclick="inGuardarEscrito()">Guardar texto</button></div></div>
       </section>
       ${rySec('Lo que has escrito',['ingles'])}
       <section class="card">${escritos.length?escritos.slice(0,12).map(s=>`<details class="in-escrito-fila"><summary><span class="ry-small ry-muted">${inFecha(s.dia)}</span><span>${esc(String(s.detalle).split('\n')[0].slice(0,90))}</span><span class="ry-small ry-muted">${String(s.detalle).split(/\s+/).length} palabras</span></summary><p>${esc(s.detalle)}</p></details>`).join(''):emptyState('Nada todavía','Tu primer texto puede ser corto. Lo importante es que sea tuyo.')}</section>`;
