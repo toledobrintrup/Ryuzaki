@@ -21,6 +21,9 @@ function inDia(off=0){
   const d=new Date(Date.now()-IN_CORTE_H*3600000+off*86400000);
   return new Intl.DateTimeFormat('en-CA',{ timeZone:'America/Santiago' }).format(d);
 }
+/* nota chilena: de 1,0 a 7,0, con 60 % de exigencia para el 4,0 */
+function notaChilena(ok,total){ if(!total) return null; const p=ok/total; return Math.round((p<0.6 ? 1+3*p/0.6 : 4+3*(p-0.6)/0.4)*10)/10; }
+const notaTxt = n => n==null ? '—' : n.toFixed(1).replace('.',',');
 const inFecha = iso => { const [y,m,d]=String(iso).slice(0,10).split('-'); return `${d}.${m}.${y}`; };
 
 /* ---------- utilidades ---------- */
@@ -913,18 +916,18 @@ const CONECTORES_EN=['however','moreover','therefore','whereas','although','desp
    Es el mismo motor que usarán las licenciaturas de la U.
    ============================================================ */
 let IN_RUN = null;
-const IN_TIPO = { gap:'Completar', mc:'Elegir', card:'Tarjeta', dict:'Dictado', trans:'Traducción', say:'En voz alta', par:'Par mínimo' };
-const IN_MOD = { gramatica:'Gramática', vocabulario:'Vocabulario', lectura:'Lectura', pronunciacion:'Pronunciación', escucha:'Escucha', escritura:'Escritura', canciones:'Canciones', inmersion:'Inmersión' };
+const IN_TIPO = { prob:'Problema', gap:'Completar', mc:'Elegir', card:'Tarjeta', dict:'Dictado', trans:'Traducción', say:'En voz alta', par:'Par mínimo' };
+const IN_MOD = { u:'La U', gramatica:'Gramática', vocabulario:'Vocabulario', lectura:'Lectura', pronunciacion:'Pronunciación', escucha:'Escucha', escritura:'Escritura', canciones:'Canciones', inmersion:'Inmersión' };
 
 function inPrep(it){
   if(it.t!=='mc' && it.t!=='par') return { ...it };
   const idx=inBarajar(it.opts.map((_,k)=>k));
   return { ...it, opts:idx.map(k=>it.opts[k]), ok:idx.indexOf(it.ok) };
 }
-function inIniciar(pagina, titulo, items, rehacer){
+function inIniciar(pagina, titulo, items, rehacer, opts={}){
   if(!items || !items.length){ showToast('No hay ejercicios para esto todavía'); return; }
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  IN_RUN={ pagina, titulo, items:items.map(inPrep), i:0, inicio:Date.now(), fase:'q', res:[], rehacer };
+  IN_RUN={ pagina, titulo, items:items.map(inPrep), i:0, inicio:Date.now(), fase:'q', res:[], rehacer, opts };
   if(currentPage!==pagina) go(pagina); else rerender();
   requestAnimationFrame(()=>document.getElementById('in-run')?.scrollIntoView({ block:'start', behavior:'smooth' }));
   inAlEntrar(); inTrasPintar();
@@ -946,7 +949,7 @@ function inRunInner(){
   const it=R.items[R.i], n=R.items.length, ultimo=R.i===n-1;
   const prog=R.items.map((_,k)=>`<i class="${R.res[k]?(R.res[k].ok?'ok':'bad'):k===R.i?'now':''}"></i>`).join('');
   return `<section class="card featured in-run">
-    <div class="in-run-top"><span class="ry-label">${sq('ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()">Terminar aquí</button></div>
+    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()">Terminar aquí</button></div>
     <div class="in-run-prog" aria-hidden="true">${prog}</div>
     <div class="in-kind">${IN_TIPO[it.t]||''}${it.m?' · '+(IN_MOD[it.m]||''):''}${it.tema&&temaById(it.tema)?' · '+temaById(it.tema).titulo:''}</div>
     <div class="in-run-body">${inItemHtml(it, R.res[R.i], ultimo)}</div>
@@ -981,6 +984,13 @@ function inItemHtml(it, r, ultimo){
   if(it.t==='dict') return `<div class="in-q">Escucha y escribe exactamente lo que oyes.</div>
     <div class="in-audio">${btnOir(it.texto,'Escuchar','btn accent in-oir')}${btnLento(it.texto)}</div>
     ${fb?inFb(it,r,ultimo):`<form class="in-form" onsubmit="inResponder();return false"><input id="in-resp" class="form-input in-input" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escribe la frase" enterkeyhint="done"><button type="submit" class="btn">Comprobar</button></form>`}`;
+  if(it.t==='prob'){
+    if(R.fase==='modelo') return `<div class="in-q in-prob">${it.q}</div>
+      <div class="in-modelo"><span class="k">Tu respuesta</span><p class="in-tuya">${esc(R.tuya||'—')}</p><span class="k">Solución modelo</span><div class="in-sol">${it.sol}</div></div>
+      <div class="in-rate"><span class="ry-small ry-muted">Compárala con honestidad:</span><button type="button" class="btn sm accent" onclick="inAuto(true)">Lo tenía</button><button type="button" class="btn sm" onclick="inAuto(false)">A medias</button><button type="button" class="btn sm" onclick="inAuto(false)">No me salió</button></div>`;
+    return `<div class="in-q in-prob">${it.q}</div>
+      <form class="in-form col" onsubmit="inVerModelo();return false"><textarea id="in-resp" class="form-input form-textarea in-input in-mate" rows="5" spellcheck="false" placeholder="Escribe tu demostración o tu solución. Si la hiciste en papel, anota aquí lo esencial."></textarea><button type="submit" class="btn accent">Ver la solución</button></form>`;
+  }
   if(it.t==='trans'){
     if(R.fase==='modelo') return `<div class="in-q in-q-es">${esc(it.es)}</div>
       <div class="in-modelo"><span class="k">Tu versión</span><p>${esc(R.tuya||'—')}</p><span class="k">Modelo</span>${it.models.map(m=>`<p class="en">${esc(m)} ${btnOir(m,'','btn sm ghost in-oir')}</p>`).join('')}${it.exp?`<span class="k">Clave</span><p>${it.exp}</p>`:''}</div>
@@ -1047,15 +1057,16 @@ async function inTerminar(){
   const filas=Object.values(g); let resto=min;
   filas.forEach((f,k)=>{ f.minutos = k===filas.length-1 ? Math.max(0,resto) : Math.round(min*f.total/res.length); resto-=f.minutos; });
   R.resumen={ ok:res.filter(r=>r.ok).length, total:res.length, min, filas };
-  R.guardado = res.length ? await inGuardarSesiones(filas.map(f=>({ dia:inDia(), modulo:f.modulo, tema:f.tema, minutos:f.minutos, aciertos:f.aciertos, total:f.total }))) : true;
+  R.guardado = !res.length ? true : R.opts?.guardar ? await R.opts.guardar(R.resumen) : await inGuardarSesiones(filas.map(f=>({ dia:inDia(), modulo:f.modulo, tema:f.tema, minutos:f.minutos, aciertos:f.aciertos, total:f.total })));
   inPintar();
 }
 function inResumenHtml(){
   const R=IN_RUN, s=R.resumen||{ ok:0, total:0, min:0, filas:[] }, pct=s.total?Math.round(s.ok/s.total*100):0, rc=inRacha();
-  const frase = !s.total ? 'Sin respuestas esta vez.' : pct>=90 ? 'Impecable.' : pct>=70 ? 'Bien. Lo que falló vuelve solo en las próximas rondas.' : 'Lo difícil es justo lo que más sirve. Vuelve cuando quieras.';
+  const nota = R.opts?.nota && s.total ? notaChilena(s.ok,s.total) : null;
+  const frase = !s.total ? 'Sin respuestas esta vez.' : nota!==null ? (nota>=6?'Excelente.':nota>=5?'Bien.':nota>=4?'Aprobado. Repasa lo que falló.':'Todavía no. Vuelve a la lectura y repite cuando quieras.') : pct>=90 ? 'Impecable.' : pct>=70 ? 'Bien. Lo que falló vuelve solo en las próximas rondas.' : 'Lo difícil es justo lo que más sirve. Vuelve cuando quieras.';
   return `<section class="card featured in-run in-fin">
-    <div class="in-run-top"><span class="ry-label">${sq('ingles')}${esc(R.titulo)} · terminado</span></div>
-    <div class="in-fin-main">${ryFig(`${s.ok}<span class="in-fin-de">/${s.total}</span>`,'xl')}<div class="stack" style="gap:6px"><span class="ry-title">${frase}</span><span class="ry-small ry-muted">${pct} % de aciertos · ${s.min} min · racha de ${rc.n} ${rc.n===1?'día':'días'}</span></div></div>
+    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)} · terminado</span></div>
+    <div class="in-fin-main">${nota!==null?`<div class="in-nota${nota<4?' roja':''}">${ryFig(notaTxt(nota),'xl',{ mx:true })}<span>nota</span></div>`:ryFig(`${s.ok}<span class="in-fin-de">/${s.total}</span>`,'xl')}<div class="stack" style="gap:6px"><span class="ry-title">${frase}</span><span class="ry-small ry-muted">${nota!==null?`${s.ok} de ${s.total} correctas · `:''}${pct} % de aciertos · ${s.min} min${R.opts?.area?'':` · racha de ${rc.n} ${rc.n===1?'día':'días'}`}</span></div></div>
     ${s.filas.length>1?`<div class="ry-specs">${s.filas.map(f=>`<div><span>${IN_MOD[f.modulo]||f.modulo}${f.tema&&temaById(f.tema)?' · '+temaById(f.tema).titulo:''}</span><span>${f.aciertos} / ${f.total}</span></div>`).join('')}</div>`:''}
     ${R.guardado?'':`<span class="ry-small" style="color:var(--rojo)">${inAvisoGuardar()||'No se guardó este avance.'}</span>`}
     <div class="in-fin-acc">${R.rehacer?`<button type="button" class="btn accent" onclick="inOtraRonda()">Otra ronda</button>`:''}<button type="button" class="btn" onclick="inCerrar()">Cerrar</button></div>

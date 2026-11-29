@@ -43,19 +43,19 @@ const LS = [
     acervo:[['De cabecera','Aquino, Agustín, Juan Pablo II'],['Corrientes','Existencialismo y estoicismo']],
     obras:['Ensayo','Episodio','Clase'],
     paso:'Armar la U antes de decidir el magíster de la UAI. Las becas cierran el 18.12.',
-    tablero:['Facultad de Filosofía y Teología','filosofia'] },
+    tablero:['Licenciatura en Filosofía','lic-fil'] },
   { id:'l-teologo', nombre:'L-Teólogo', grupo:'Pensar', glyph:'cruz',
     mision:'Estudiar la fe con rigor y llevarla a Radio Crea.',
     acervo:[],
     obras:['Ensayo','Episodio'],
     paso:'Anotar el tema teológico que más vuelve en tus conversaciones.',
-    tablero:['Facultad de Filosofía y Teología','filosofia'] },
+    tablero:['Licenciatura en Filosofía','lic-fil'] },
   { id:'l-matematico', nombre:'L-Matemático', grupo:'Pensar', glyph:'pi',
     mision:'Aprender matemáticas a fondo, desde los fundamentos.',
     acervo:[],
     obras:['Módulo aprobado','Demostración escrita'],
     paso:'Decidir si la U basta o si tomas el módulo MST124 de la Open University.',
-    tablero:['Facultad de Matemáticas','matematicas'] },
+    tablero:['Licenciatura en Matemáticas','lic-mat'] },
   { id:'l-escritor', nombre:'L-Escritor', grupo:'Pensar', glyph:'pluma', propuesta:true,
     mision:'Escribir lo que piensas y lo que sientes: artículos, poemas y letras.',
     acervo:[],
@@ -91,17 +91,17 @@ const L_GRUPOS = [['Crear','ele'],['Pensar','ele'],['Negocios','negocios']];
 
 /* las facultades de la U */
 const FACULTADES = [
-  { id:'filosofia',   nombre:'Filosofía y Teología',   glyph:'libro', ruta:'filosofia',
-    lineas:'Aquino, Agustín y Juan Pablo II · existencialismo y estoicismo · filosofía contemporánea' },
+  { id:'filosofia',   nombre:'Filosofía y Teología',   glyph:'libro', ruta:'lic-fil',
+    lineas:'Licenciatura de 8 semestres: de Platón a Ricoeur, pasando por Agustín, Aquino, Kant y Heidegger' },
   { id:'idiomas',     nombre:'Idiomas',                glyph:'habla', ruta:'ingles',
     lineas:'Inglés, con su propia habitación: teoría, ejercicios, lectura, voz y canciones' },
-  { id:'musica',      nombre:'Música',                 glyph:'nota',  ruta:'fac-musica',
-    lineas:'Armonía tonal y moderna · contrapunto · composición · arreglo · piano, bajo y guitarra',
+  { id:'musica',      nombre:'Música',                 glyph:'nota',  ruta:'lic-mus',
+    lineas:'Licenciatura de 8 semestres: armonía tonal y moderna, contrapunto, fuga, orquestación y composición',
     desc:'La música se estudia de por vida. Estas cátedras no se aprueban: se profundizan.',
     ramos:['Armonía tonal','Armonía moderna','Contrapunto','Composición','Arreglo','Instrumentos: piano, bajo y guitarra'],
     ls:['l-compositor','l-pianista','l-productor'], practica:['Práctica de instrumentos','interprete'] },
-  { id:'matematicas', nombre:'Matemáticas',            glyph:'pi',    ruta:'matematicas',
-    lineas:'A fondo, desde los fundamentos', desc:'A fondo, desde los fundamentos. De aquí sale L-Matemático.' },
+  { id:'matematicas', nombre:'Matemáticas',            glyph:'pi',    ruta:'lic-mat',
+    lineas:'Licenciatura de 8 semestres: de la lógica y el cálculo de Spivak al análisis, el álgebra y la topología', desc:'A fondo, desde los fundamentos. De aquí sale L-Matemático.' },
   { id:'historia',    nombre:'Historia y Geopolítica', glyph:'globo', ruta:'historia',
     lineas:'Historia, geopolítica y economía', desc:'Historia y geopolítica, sin apuro. La economía también vive aquí, porque se cruza con la geopolítica.' },
 ];
@@ -176,6 +176,10 @@ const OCULTAS = {
   construcc:    { parent:'l-constructor',   label:'Construcciones' },
   'fin-pers':   { parent:'l-inversionista', label:'Finanzas personales' },
   finanzas:     { parent:'l-inversionista', label:'Finanzas de negocios' },
+  'lic-mat':    { parent:'facultades',      label:'Licenciatura en Matemáticas' },
+  'lic-fil':    { parent:'facultades',      label:'Licenciatura en Filosofía' },
+  'lic-mus':    { parent:'facultades',      label:'Licenciatura en Música' },
+  ramo:         { parent:'facultades',      label:'Ramo' },
   configuracion:{ label:'Configuración', area:'sistema' },
 };
 /* tableros que todavía muestran cifras de ejemplo: llevan aviso arriba */
@@ -209,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V34';
+const RYU_VERSION = 'V35';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 21:39';
+const RYU_FECHA = '28.11.2026 22:38';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -660,7 +664,7 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
-  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({})]);
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({})]);
   go(currentPage||'dashboard');
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
   if(rm.error) showToast('No se pudieron cargar tus datos: '+rm.error);
@@ -1812,7 +1816,7 @@ function lPage(l){
       ${vivas.length?vivas.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas asignadas',`Cuando una chispa diga «esto es para ${l.nombre}», aparece aquí.`)}
     </section>
   </div>
-  ${tab.length?`<div class="ry-quiet">${sq('sistema')}<span class="k">Tablero</span><span class="t">Cifras de ejemplo, hasta conectar las tuyas.</span>${tab.map(t=>`<a href="#" onclick="go('${t[1]}');return false">${t[0]} →</a>`).join('')}</div>`:''}`;
+  ${tab.length?`<div class="ry-quiet">${sq(tab[0][1].startsWith('lic-')?'u':'sistema')}<span class="k">${tab[0][1].startsWith('lic-')?'En la U':'Tablero'}</span><span class="t">${tab[0][1].startsWith('lic-')?'Tu carrera: malla, ramos y notas.':'Cifras de ejemplo, hasta conectar las tuyas.'}</span>${tab.map(t=>`<a href="#" onclick="go('${t[1]}');return false">${t[0]} →</a>`).join('')}</div>`:''}`;
 }
 function facPage(fid){
   const f=facById(fid), ch=CHISPAS.filter(c=>c.facultad===fid), conv=CONVENIOS.filter(c=>c.fac===fid);
@@ -1872,6 +1876,7 @@ Object.assign(PAGES, {
         ${tot?CHISPAS.slice(0,3).map(c=>chispaItem(c)).join(''):emptyState('Sin chispas todavía','La primera puede ser lo próximo que veas en YouTube esta noche.')}
       </section>
     </div>
+    ${typeof uLicResumenHtml==='function'?uLicResumenHtml():''}
     ${rySec('Facultades',['u'],['Ver todas →','facultades'])}
     <section class="ry-grid-5">${FACULTADES.map(facCard).join('')}</section>
     ${rySec('Convenios',['u'],['Ver detalle →','convenios'])}
