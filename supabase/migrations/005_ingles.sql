@@ -1,7 +1,7 @@
 -- 005 · Inglés: tu progreso en la escuela de inglés
 -- El contenido (teoría, ejercicios, mazos, lecturas) vive en ingles.js.
 -- Aquí solo queda lo tuyo: lo que estudiaste, cómo te fue y tus tarjetas.
--- Sin correr todavía: pegar en el SQL Editor de Supabase y darle Run.
+-- Corrida el 28-nov-2026
 
 -- Cada bloque de estudio terminado: de aquí salen las rachas, los minutos y la precisión
 CREATE TABLE IF NOT EXISTS ingles_sesiones (
