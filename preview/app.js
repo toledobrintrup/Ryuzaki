@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V39';
+const RYU_VERSION = 'V40';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '28.11.2026 23:36';
+const RYU_FECHA = '28.11.2026 23:43';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -664,6 +664,9 @@ async function registrarPasskey(){
 }
 async function entrarApp(){
   document.getElementById('ryu-gate')?.classList.add('done');
+  // Con la sesión ya guardada, esto puede correr antes de que carguen ingles.js,
+  // licenciaturas.js y watari.js: hay que esperarlos o su avance no se lee
+  if(document.readyState==='loading') await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{ once:true }));
   const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({}), typeof watariAjustesLoad==='function'?watariAjustesLoad():Promise.resolve({})]);
   go(currentPage||'dashboard');
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
