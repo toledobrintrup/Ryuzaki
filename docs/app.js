@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V43';
+const RYU_VERSION = 'V44';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '29.11.2026 00:12';
+const RYU_FECHA = '30.11.2026 09:55';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -1560,7 +1560,7 @@ const CHISPA_ESTADOS = { viva:['Viva','neutral'], cosechada:['Cosechada','wait']
 
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const recorte = (s,n) => { s=String(s||''); return s.length>n ? s.slice(0,n-1).trimEnd()+'…' : s; };
-const fechaCorta = iso => { const [y,m,d]=iso.slice(0,10).split('-'); return `${d}.${m}.${y}`; };
+const fechaCorta = iso => { let s=String(iso||''); if(s.length>10){ const t=new Date(s); if(!isNaN(t)) s=t.toLocaleDateString('en-CA',{ timeZone:'America/Santiago' }); } const [y,m,d]=s.slice(0,10).split('-'); return `${d}.${m}.${y}`; };
 function diasHasta(iso){ const hoy=new Date(); hoy.setHours(0,0,0,0); const [y,m,d]=iso.split('-').map(Number); return Math.round((new Date(y,m-1,d)-hoy)/86400000); }
 function diaDelAnio(){ const n=new Date(), i=new Date(n.getFullYear(),0,0); return Math.floor((n-i)/86400000); }
 const lById = id => LS.find(l=>l.id===id);
