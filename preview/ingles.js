@@ -949,7 +949,7 @@ function inRunInner(){
   const it=R.items[R.i], n=R.items.length, ultimo=R.i===n-1;
   const prog=R.items.map((_,k)=>`<i class="${R.res[k]?(R.res[k].ok?'ok':'bad'):k===R.i?'now':''}"></i>`).join('');
   return `<section class="card featured in-run">
-    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()" title="${R.opts?.nota||R.opts?.completa?'Lo que no respondas cuenta como malo':'Guarda lo que llevas'}">Terminar aquí</button></div>
+    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()" ${R.corrigiendo?'disabled':''} title="${R.opts?.nota||R.opts?.completa?'Lo que no respondas cuenta como malo':'Guarda lo que llevas'}">Terminar aquí</button></div>
     <div class="in-run-prog" aria-hidden="true">${prog}</div>
     <div class="in-kind">${IN_TIPO[it.t]||''}${it.m?' · '+(IN_MOD[it.m]||''):''}${it.tema&&temaById(it.tema)?' · '+temaById(it.tema).titulo:''}</div>
     <div class="in-run-body">${inItemHtml(it, R.res[R.i], ultimo)}</div>
@@ -988,7 +988,7 @@ function inItemHtml(it, r, ultimo){
     if(R.fase==='modelo') return `<div class="in-q in-prob">${it.q}</div>
       <div class="in-modelo"><span class="k">Tu respuesta</span><p class="in-tuya">${esc(R.tuya||'—')}</p><span class="k">Solución modelo</span><div class="in-sol">${it.sol}</div></div>
       ${R.correccion ? `${watariCorreccionHtml(R.correccion)}<div class="in-fb-acc"><button type="button" id="in-next" class="btn accent" onclick="inSiguiente()">${R.i===R.items.length-1?'Ver resultado':'Siguiente'} →</button></div>`
-      : `<div class="in-rate"><span class="ry-small ry-muted">Compárala con honestidad:</span><button type="button" class="btn sm accent" onclick="inAuto(true)">Lo tenía</button><button type="button" class="btn sm" onclick="inAuto(false)">A medias</button><button type="button" class="btn sm" onclick="inAuto(false)">No me salió</button>${typeof watariCorregir==='function'&&(R.tuya||'').trim()?`<span class="in-o">o</span><button type="button" class="btn sm anc-btn" ${R.corrigiendo?'disabled':''} onclick="watariCorregir()">${R.corrigiendo?'Watari está leyendo…':'Que lo corrija Watari'}</button>`:''}</div>`}`;
+      : `${R.correccionAviso&&typeof watariCorreccionHtml==='function'?watariCorreccionHtml(R.correccionAviso):''}<div class="in-rate"><span class="ry-small ry-muted">Compárala con honestidad:</span><button type="button" class="btn sm accent" onclick="inAuto(true)">Lo tenía</button><button type="button" class="btn sm" onclick="inAuto(false)">A medias</button><button type="button" class="btn sm" onclick="inAuto(false)">No me salió</button>${typeof watariCorregir==='function'&&(R.tuya||'').trim()?`<span class="in-o">o</span><button type="button" class="btn sm anc-btn" ${R.corrigiendo?'disabled':''} onclick="watariCorregir()">${R.corrigiendo?'Watari está leyendo…':'Que lo corrija Watari'}</button>`:''}</div>`}`;
     return `<div class="in-q in-prob">${it.q}</div>
       <form class="in-form col" onsubmit="inVerModelo();return false"><textarea id="in-resp" class="form-input form-textarea in-input in-mate" rows="5" spellcheck="false" placeholder="Escribe tu demostración o tu solución. Si la hiciste en papel, anota aquí lo esencial."></textarea><button type="submit" class="btn accent">Ver la solución</button></form>`;
   }
@@ -1019,7 +1019,7 @@ function inMarcar(ok, extra={}){ const R=IN_RUN, it=R.items[R.i]; R.res[R.i]={ o
 function inSiguiente(){
   const R=IN_RUN; if(!R||R.terminando) return;
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  R.i++; R.fase='q'; R.tuya=''; R.correccion=null; R.corrigiendo=false;
+  R.i++; R.fase='q'; R.tuya=''; R.correccion=null; R.correccionAviso=null; R.corrigiendo=false;
   if(R.i>=R.items.length){ inTerminar(); return; }
   inPintar(); inAlEntrar();
 }

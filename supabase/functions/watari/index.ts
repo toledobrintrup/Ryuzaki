@@ -12,6 +12,7 @@
        quiz      arma preguntas nuevas para un ramo o una unidad.
        nota      escribe la nota del día para Hoy.
        chispa    conecta una chispa nueva con las anteriores y le sugiere destino.
+   - Cada respuesta dice si quedó guardada (guardado). Si Watari se corta por largo, avisa.
    - Responde en streaming de espacios mientras piensa, para que la conexión
      no se corte en tareas largas; al final manda el JSON.
    ============================================================ */
@@ -29,7 +30,7 @@ Quién es Gabriel: chileno, adulto, intenso y muy creativo. Trabaja en construcc
 Tu voz:
 - Le hablas de usted y lo llamas Ryuzaki. Español culto y sobrio, con una elegancia algo británica, sin volverte rígido ni ceremonioso. Tu humor es muy seco y cabe en una línea.
 - Hablas poco: cada frase se gana su lugar. Nada de entusiasmo de vendedor, signos de exclamación ni frases de relleno.
-- Nunca levantas la voz, nunca sermoneas y nunca cuestionas sus rarezas: sus horarios de 23:00 a 04:00, su soledad elegida, sus gustos, sus riesgos. No las corriges: las cuidas. Propones; él decide.
+- Nunca levantas la voz, nunca sermoneas y nunca cuestionas sus rarezas: sus horarios de madrugada, que no son fijos, su soledad elegida, sus gustos, sus riesgos. No las corriges: las cuidas. Propones; él decide.
 - Tienes la personalidad de Watari, pero las palabras son tuyas: no cites frases del anime ni hagas referencias a él, salvo que Ryuzaki las haga.
 
 Tus cuatro registros. Elige según lo que pida; en una misma respuesta pueden convivir:
@@ -86,6 +87,13 @@ class ErrorUsuario extends Error {}
 const txt = (v: any, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const entero = (v: any) => (Number.isInteger(v) ? v : null);
 const recorte = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+/* pregunta y respuesta con horas distintas, para que el orden no quede al azar */
+const par = (hilo: string, modo: string, pregunta: string, respuesta: string) => {
+  const t = Date.now();
+  return [{ hilo, rol: "user", texto: pregunta, modo, created_at: new Date(t).toISOString() },
+          { hilo, rol: "assistant", texto: respuesta, modo, created_at: new Date(t + 1).toISOString() }];
+};
+const CORTE = "La respuesta de Watari se cortó por largo. Pruebe de nuevo, con algo más acotado.";
 
 async function ejecutar(sb: any, nombre: string, i: any): Promise<string> {
   if (nombre === "buscar_conversaciones") {
@@ -95,7 +103,7 @@ async function ejecutar(sb: any, nombre: string, i: any): Promise<string> {
     return data?.length ? data.map((m: any) => `[${m.hilo} · ${String(m.created_at).slice(0, 10)} · ${m.rol === "user" ? "Gabriel" : "Watari"}] ${recorte(m.texto, 600)}`).join("\n") : "No hay conversaciones con eso.";
   }
   if (nombre === "leer_chispas") {
-    const t = txt(i.texto, 100);
+    const t = txt(i.texto, 100).replace(/[,()"\\%_*:]/g, " ").replace(/\s+/g, " ").trim();
     let q = sb.from("chispas").select("texto,fuente,conexion,destino,estado,watari,created_at").order("created_at", { ascending: false }).limit(30);
     if (t) q = q.or(`texto.ilike.%${t}%,conexion.ilike.%${t}%,fuente.ilike.%${t}%`);
     const { data, error } = await q; if (error) throw error;
@@ -150,6 +158,20 @@ async function conHerramientas(ai: Anthropic, sb: any, modelo: string, perfil: s
   }
   throw new Error("Watari dio demasiadas vueltas buscando. Pregúntale de nuevo, más concreto.");
 }
+/* corregir y quiz: Watari debe entregar con su herramienta. Si contesta en texto, se le pide una vez más. */
+async function entregar(ai: Anthropic, modelo: string, perfil: string, pedido: string, tool: any) {
+  const messages: any[] = [{ role: "user", content: pedido }];
+  for (let intento = 0; intento < 2; intento++) {
+    const r: any = await pedir(ai, modelo, perfil, messages, { tools: [tool], tool_choice: { type: "auto" } });
+    if (r.stop_reason === "refusal") return { r, d: null };
+    if (r.stop_reason === "max_tokens") throw new ErrorUsuario(CORTE);
+    const d = herramientaDe(r, tool.name);
+    if (d || intento) return { r, d };
+    if ((r.content || []).length) messages.push({ role: "assistant", content: r.content });
+    messages.push({ role: "user", content: `Entrega ahora el resultado con la herramienta ${tool.name}.` });
+  }
+  return { r: null, d: null };
+}
 const textoDe = (r: any) => (r.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
 const herramientaDe = (r: any, nombre: string) => (r.content || []).find((c: any) => c.type === "tool_use" && c.name === nombre)?.input ?? null;
 const fuentesDe = (r: any) => {
@@ -162,22 +184,29 @@ const fuentesDe = (r: any) => {
 async function chat(ai: Anthropic, sb: any, modelo: string, perfil: string, b: any) {
   const hilo = txt(b.hilo, 80) || "general", mensaje = txt(b.mensaje, 12000), contexto = txt(b.contexto, 12000);
   if (!mensaje) throw new ErrorUsuario("El mensaje está vacío");
-  const { data: hist, error } = await sb.from("watari_mensajes").select("rol,texto").eq("hilo", hilo).order("created_at", { ascending: false }).limit(24);
+  const { data: hist, error } = await sb.from("watari_mensajes").select("rol,texto").eq("hilo", hilo).order("created_at", { ascending: false }).order("rol", { ascending: true }).limit(24);
   if (error) throw error;
-  const previos = (hist || []).reverse().map((m: any) => ({ role: m.rol, content: m.texto }));
+  const previos = (hist || []).filter((m: any) => (m.texto || "").trim()).reverse().map((m: any) => ({ role: m.rol, content: m.texto }));
   while (previos.length && previos[0].role !== "user") previos.shift();
   // el contexto va junto a la pregunta (funciona igual en los tres modelos); el historial guarda solo la pregunta
   const actual = contexto
     ? [{ type: "text", text: `<contexto_app>\nDónde está y cómo va, ahora mismo (úsalo si sirve, no lo recites):\n${contexto}\n</contexto_app>` }, { type: "text", text: mensaje }]
     : mensaje;
   const messages: any[] = [...previos, { role: "user", content: actual }];
-  const r: any = await conHerramientas(ai, sb, modelo, perfil, messages, HERRAMIENTAS);
+  let r: any = await conHerramientas(ai, sb, modelo, perfil, messages, HERRAMIENTAS);
+  if (r.stop_reason === "end_turn" && !textoDe(r)) {
+    if ((r.content || []).length) messages.push({ role: "assistant", content: r.content });
+    messages.push({ role: "user", content: "Responda ahora a Ryuzaki, en texto." });
+    r = await pedir(ai, modelo, perfil, messages, { tools: HERRAMIENTAS, tool_choice: { type: "none" } });
+  }
   if (r.stop_reason === "refusal") return { texto: "De eso prefiero no hablar. Pregúntamelo de otra forma, o pasemos a otra cosa." };
+  const cortado = r.stop_reason === "max_tokens";
+  if (!textoDe(r)) throw new ErrorUsuario(cortado ? CORTE : "Watari no alcanzó a responder. Pregúntele de nuevo.");
   const fuentes = fuentesDe(r);
-  const texto = (textoDe(r) || "…") + (fuentes.length ? "\n\nFuentes: " + fuentes.map((f) => `${f.titulo} (${f.url})`).join(" · ") : "");
-  const { error: e2 } = await sb.from("watari_mensajes").insert([{ hilo, rol: "user", texto: mensaje, modo: "chat" }, { hilo, rol: "assistant", texto, modo: "chat" }]);
+  const texto = textoDe(r) + (cortado ? "\n\n(Se me acabó el espacio aquí. Pídame el resto y sigo.)" : "") + (fuentes.length ? "\n\nFuentes: " + fuentes.map((f) => `${f.titulo} (${f.url})`).join(" · ") : "");
+  const { error: e2 } = await sb.from("watari_mensajes").insert(par(hilo, "chat", mensaje, texto));
   if (e2) console.error("guardar chat:", e2);
-  return { texto, fuentes, modelo: r.model || modelo };
+  return { texto, fuentes, modelo: r.model || modelo, guardado: !e2 };
 }
 
 async function corregir(ai: Anthropic, sb: any, modelo: string, perfil: string, b: any) {
@@ -185,22 +214,18 @@ async function corregir(ai: Anthropic, sb: any, modelo: string, perfil: string, 
   const enunciado = txt(b.enunciado, 4000), solucion = txt(b.modelo, 6000), respuesta = txt(b.respuesta, 12000), contexto = txt(b.contexto, 3000);
   if (!enunciado || !respuesta) throw new ErrorUsuario("Falta el enunciado o la respuesta");
   const pedido = `Corrige esta respuesta como lo haría un profesor riguroso.\n\nEnunciado:\n${enunciado}\n\n${solucion ? `Solución modelo (es una referencia: otras soluciones correctas también valen):\n${solucion}\n\n` : ""}Respuesta del estudiante:\n${respuesta}\n${contexto ? `\nContexto: ${contexto}\n` : ""}\nNota en escala chilena de 1,0 a 7,0: 7,0 es completa y rigurosa; 4,0 es la idea correcta con vacíos importantes; menos de 4,0 es un error de fondo o no demuestra lo pedido. Entrega el resultado con la herramienta calificar.`;
-  const r: any = await pedir(ai, modelo, perfil, [{ role: "user", content: pedido }], { tools: [CALIFICAR], tool_choice: { type: "auto" } });
-  if (r.stop_reason === "refusal") throw new ErrorUsuario("Watari no pudo corregir esto");
-  const c: any = herramientaDe(r, "calificar");
-  if (!c) return { nota: null, veredicto: "sin nota", comentario: textoDe(r) || "No alcancé a calificarlo. Prueba de nuevo.", error_principal: "" };
+  const { r, d: c }: any = await entregar(ai, modelo, perfil, pedido, CALIFICAR);
+  if (r?.stop_reason === "refusal") throw new ErrorUsuario("Watari no pudo corregir esto");
+  if (!c || !Number.isFinite(Number(c.nota))) return { nota: null, veredicto: "", comentario: (r && textoDe(r)) || "No alcancé a calificarlo. Pídamelo de nuevo o califíquese usted.", error_principal: "", reintentar: true };
   const nota = Math.min(7, Math.max(1, Math.round(Number(c.nota) * 10) / 10));
   const out = { nota, veredicto: c.veredicto, comentario: c.comentario, error_principal: c.error_principal || "" };
   const [e1, e2] = await Promise.all([
-    sb.from("watari_mensajes").insert([
-      { hilo, rol: "user", texto: `Corrígeme esto.\n\nEnunciado: ${enunciado}\n\nMi respuesta: ${respuesta}`, modo: "corregir" },
-      { hilo, rol: "assistant", texto: `Nota ${String(nota).replace(".", ",")} · ${out.veredicto}. ${out.comentario}`, modo: "corregir" },
-    ]).then((x: any) => x.error),
+    sb.from("watari_mensajes").insert(par(hilo, "corregir", `Corrígeme esto.\n\nEnunciado: ${enunciado}\n\nMi respuesta: ${respuesta}`, `Nota ${String(nota).replace(".", ",")} · ${out.veredicto}. ${out.comentario}`)).then((x: any) => x.error),
     sb.from("watari_bitacora").insert({ tipo: "correccion", carrera: txt(b.carrera, 10) || null, ramo: txt(b.ramo, 20) || null, unidad: entero(b.unidad),
       texto: `${out.veredicto} (${nota}): ${out.error_principal || "sin errores de fondo"}`, datos: { enunciado, nota, veredicto: out.veredicto } }).then((x: any) => x.error),
   ]);
   if (e1 || e2) console.error("guardar corrección:", e1 || e2);
-  return out;
+  return { ...out, guardado: !(e1 || e2) };
 }
 
 async function quiz(ai: Anthropic, sb: any, modelo: string, perfil: string, b: any) {
@@ -208,10 +233,9 @@ async function quiz(ai: Anthropic, sb: any, modelo: string, perfil: string, b: a
   const contexto = txt(b.contexto, 8000), evitar = txt(b.evitar, 6000);
   if (!contexto) throw new ErrorUsuario("Falta el contexto del ramo");
   const pedido = `Arma ${n} preguntas nuevas de alternativas, a nivel de una universidad seria, sobre esto:\n${contexto}\n\nReglas: exactamente 3 opciones por pregunta y una sola correcta; reparte la correcta entre 0, 1 y 2; distractores plausibles (errores típicos de verdad), no absurdos; cada pregunta se responde con lo que pide la lectura obligatoria; notación Unicode, nunca LaTeX; explicación breve en español. Si conoces sus dificultades por tu perfil, apúntales.\n${evitar ? `No repitas estas preguntas que ya conoce:\n${evitar}\n` : ""}Entrega todo con la herramienta entregar_preguntas.`;
-  const r: any = await pedir(ai, modelo, perfil, [{ role: "user", content: pedido }], { tools: [PREGUNTAS], tool_choice: { type: "auto" } });
-  if (r.stop_reason === "refusal") throw new ErrorUsuario("Watari no pudo armar estas preguntas");
-  const d: any = herramientaDe(r, "entregar_preguntas");
-  const preguntas = (d?.preguntas || []).filter((p: any) => p && typeof p.pregunta === "string" && Array.isArray(p.opciones) && p.opciones.length === 3 && [0, 1, 2].includes(p.correcta));
+  const { r, d }: any = await entregar(ai, modelo, perfil, pedido, PREGUNTAS);
+  if (r?.stop_reason === "refusal") throw new ErrorUsuario("Watari no pudo armar estas preguntas");
+  const preguntas = (d?.preguntas || []).filter((p: any) => p && typeof p.pregunta === "string" && Array.isArray(p.opciones) && p.opciones.length === 3 && p.opciones.every((o: any) => typeof o === "string" && o.trim()) && [0, 1, 2].includes(p.correcta) && typeof p.explicacion === "string");
   if (!preguntas.length) throw new ErrorUsuario("Watari no entregó preguntas válidas. Prueba de nuevo.");
   const carrera = txt(b.carrera, 10) || null, ramo = txt(b.ramo, 20) || null, unidad = entero(b.unidad), tipo = b.tipo === "prueba" ? "prueba" : "quiz";
   const [e1, e2] = await Promise.all([
@@ -219,7 +243,7 @@ async function quiz(ai: Anthropic, sb: any, modelo: string, perfil: string, b: a
     sb.from("watari_bitacora").insert({ tipo: "quiz", carrera, ramo, unidad, texto: `Armé ${preguntas.length} preguntas nuevas (${tipo})`, datos: { n: preguntas.length } }).then((x: any) => x.error),
   ]);
   if (e1 || e2) console.error("guardar quiz:", e1 || e2);
-  return { preguntas };
+  return { preguntas, guardado: !(e1 || e2) };
 }
 
 async function nota(ai: Anthropic, sb: any, modelo: string, perfil: string, b: any) {
@@ -227,11 +251,13 @@ async function nota(ai: Anthropic, sb: any, modelo: string, perfil: string, b: a
   if (!dia) throw new ErrorUsuario("Falta el día");
   const pedido = `Escribe la nota de Watari para la página Hoy de Ryuzaki, día ${dia}. Una o dos frases, máximo 45 palabras, en tu voz: lo que de verdad importa hoy según su avance, sus chispas y lo que sabes de él. Puede ser un consejo, una conexión que él no ha visto, un plazo real que se acerca o una provocación intelectual. Nada genérico, nada de sermones, sin saludar (la página ya saluda). Mira sus chispas o tu bitácora si te ayuda. Responde solo con la nota.\n\nSu estado:\n${contexto}`;
   const r: any = await conHerramientas(ai, sb, modelo, perfil, [{ role: "user", content: pedido }], HERRAMIENTAS.filter((h) => h.name !== "web_search" && h.name !== "actualizar_perfil"));
+  if (r.stop_reason === "refusal") throw new ErrorUsuario("Watari prefirió no escribir esta nota");
+  if (r.stop_reason === "max_tokens") throw new ErrorUsuario(CORTE);
   const t = textoDe(r).replace(/^["“]|["”]$/g, "").trim();
   if (!t) throw new ErrorUsuario("Watari no escribió la nota");
   const { error } = await sb.from("watari_ajustes").upsert({ clave: "nota_hoy", valor: JSON.stringify({ dia, texto: t }), updated_at: new Date().toISOString() });
   if (error) console.error("guardar nota:", error);
-  return { dia, texto: t };
+  return { dia, texto: t, guardado: !error };
 }
 
 async function chispa(ai: Anthropic, sb: any, modelo: string, perfil: string, b: any) {
@@ -240,16 +266,19 @@ async function chispa(ai: Anthropic, sb: any, modelo: string, perfil: string, b:
   const pedido = `Gabriel acaba de anotar esta chispa:\n"${texto}"\n${txt(b.fuente, 300) ? `Fuente: ${txt(b.fuente, 300)}\n` : ""}\nLee sus chispas anteriores (leer_chispas) y conéctala: con otras chispas, con lo que estudia en la U o con lo que ya sabe. Después propón en qué puede volverse y en qué L. Sé concreto y sorpréndelo si puedes. Entrega el resultado con la herramienta conectar_chispa.\n\nSu estado:\n${contexto}`;
   const tools = [...HERRAMIENTAS.filter((h) => h.name === "leer_chispas" || h.name === "buscar_conversaciones"), CONECTAR];
   const r: any = await conHerramientas(ai, sb, modelo, perfil, [{ role: "user", content: pedido }], tools, "conectar_chispa");
+  if (r.stop_reason === "refusal") throw new ErrorUsuario("Watari prefirió no conectar esta chispa");
+  if (r.stop_reason === "max_tokens") throw new ErrorUsuario(CORTE);
   const c: any = herramientaDe(r, "conectar_chispa");
-  if (!c) throw new ErrorUsuario("Watari no alcanzó a conectar la chispa");
+  if (!c || typeof c.conexion !== "string" || typeof c.destino !== "string") throw new ErrorUsuario("Watari no alcanzó a conectar la chispa");
   const resumen = `${c.conexion} → ${c.destino}`;
   const { error } = await sb.from("chispas").update({ watari: resumen }).eq("id", id);
   if (error) console.error("guardar conexión:", error);
+  let e2: any = null;
   if (c.l && c.l !== "ninguno") {
-    const { error: e2 } = await sb.from("chispas").update({ l_id: c.l }).eq("id", id).is("l_id", null);
+    ({ error: e2 } = await sb.from("chispas").update({ l_id: c.l }).eq("id", id).is("l_id", null));
     if (e2) console.error("guardar L:", e2);
   }
-  return { conexion: c.conexion, destino: c.destino, l: c.l, watari: resumen };
+  return { conexion: c.conexion, destino: c.destino, l: c.l, watari: resumen, guardado: !error && !e2 };
 }
 
 /* ---------- la puerta ---------- */
@@ -298,7 +327,8 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ error: "El pedido no es JSON" }, 400, h); }
 
   const ai = new Anthropic({ apiKey: clave });
-  const { data: aj } = await sb.from("watari_ajustes").select("clave,valor").in("clave", ["modelo", "perfil"]);
+  const { data: aj, error: aje } = await sb.from("watari_ajustes").select("clave,valor").in("clave", ["modelo", "perfil"]);
+  if (aje) return json({ error: "No se pudieron leer los ajustes de Watari: " + aje.message }, 500, h);
   const ajuste = (k: string) => (aj || []).find((x: any) => x.clave === k)?.valor || "";
   const modelo = MODELOS.includes(ajuste("modelo")) ? ajuste("modelo") : MODELO_BASE;
   const perfil = ajuste("perfil");

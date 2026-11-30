@@ -6,7 +6,7 @@
    `Watari` de Supabase (supabase/functions/watari), que es la
    única que tiene la clave de Claude.
    ============================================================ */
-const ANC = { abierto:false, hilo:'general', etiqueta:'', contexto:'', msgs:[], cargando:false, ocupado:false };
+const ANC = { abierto:false, hilo:'general', etiqueta:'', contexto:'', msgs:[], cargando:false, ocupado:false, carga:0, pendiente:null };   // pendiente: la pregunta que Watari está respondiendo { hilo, etiqueta, pregunta }
 
 /* la llamada a la función: supabase-js pone tu sesión sola */
 async function watariLlamar(body){
@@ -71,9 +71,10 @@ function watariPintar(){
   c.innerHTML = ANC.cargando ? `<div class="anc-vacio">Abriendo la conversación…</div>`
     : (ANC.msgs.length ? ANC.msgs.map(m=>`<div class="anc-msg ${m.rol}">${m.rol==='assistant'?`<span class="anc-quien">${RY_LED}Watari</span>`:''}${watariMd(m.texto)}</div>`).join('')
       : `<div class="anc-vacio"><b>${esc(ANC.etiqueta)}</b><span>Pregúnteme lo que no entienda, pídame un ejemplo, que le explique una demostración o que lo ponga a prueba. Recuerdo lo que hemos conversado, aquí y en las otras habitaciones.</span></div>`)
-    + (ANC.ocupado?`<div class="anc-msg assistant pensando"><span class="anc-quien">${RY_LED}Watari</span><p>Pensando…</p></div>`:'');
+    + (ANC.ocupado && ANC.pendiente?.hilo===ANC.hilo ? `<div class="anc-msg assistant pensando"><span class="anc-quien">${RY_LED}Watari</span><p>Pensando…</p></div>`
+      : ANC.ocupado && ANC.pendiente ? `<div class="anc-vacio"><span>Watari está respondiendo en «${esc(ANC.pendiente.etiqueta)}». Un momento y le contesta aquí.</span></div>` : '');
   c.scrollTop=c.scrollHeight;
-  const b=document.getElementById('anc-enviar'); if(b) b.disabled=ANC.ocupado;
+  const b=document.getElementById('anc-enviar'); if(b) b.disabled=ANC.ocupado||ANC.cargando;
 }
 async function watariAbrir(pregunta){
   watariMontar();
@@ -82,13 +83,16 @@ async function watariAbrir(pregunta){
   document.getElementById('anc-drawer').classList.add('open'); document.getElementById('anc-drawer').setAttribute('aria-hidden','false');
   document.getElementById('anc-scrim').classList.add('open');
   if(cambio){
+    const hilo=ANC.hilo, carga=++ANC.carga;
     ANC.msgs=[]; ANC.cargando=true; watariPintar();
     const db=getDb();
     if(db && !(typeof RYU_DEMO!=='undefined' && RYU_DEMO)){
-      const { data, error }=await db.from('watari_mensajes').select('rol,texto').eq('hilo',ANC.hilo).order('created_at',{ ascending:false }).limit(40);
+      const { data, error }=await db.from('watari_mensajes').select('rol,texto').eq('hilo',hilo).order('created_at',{ ascending:false }).order('rol',{ ascending:true }).limit(40);
+      if(ANC.carga!==carga){ if(pregunta){ const t=document.getElementById('anc-texto'); if(t && !t.value) t.value=pregunta; } return; }   // llegó otra carga después
       if(error && !esSinTabla(error)) showToast('No se pudo leer la conversación: '+error.message);
-      ANC.msgs=(data||[]).reverse();
+      ANC.msgs=(data||[]).filter(m=>(m.texto||'').trim()).reverse();
     }
+    if(ANC.pendiente?.hilo===hilo) ANC.msgs.push({ rol:'user', texto:ANC.pendiente.pregunta });   // todavía no se guarda: se muestra igual
     ANC.cargando=false;
   }
   watariPintar();
@@ -102,12 +106,18 @@ function watariCerrar(){
 }
 async function watariEnviar(){
   const t=document.getElementById('anc-texto'), mensaje=(t?.value||'').trim();
-  if(!mensaje || ANC.ocupado) return;
-  t.value=''; ANC.msgs.push({ rol:'user', texto:mensaje }); ANC.ocupado=true; watariPintar();
-  const { data, error }=await watariLlamar({ modo:'chat', hilo:ANC.hilo, contexto:[ANC.contexto, 'Su estado general:\n'+watariEstado()].filter(Boolean).join('\n\n'), mensaje });
-  ANC.ocupado=false;
-  if(error){ ANC.msgs.push({ rol:'assistant', texto:`No pude responder: ${error}` }); }
-  else ANC.msgs.push({ rol:'assistant', texto:data.texto });
+  if(!mensaje || ANC.ocupado || ANC.cargando) return;
+  const hilo=ANC.hilo, etiqueta=ANC.etiqueta;
+  t.value=''; ANC.msgs.push({ rol:'user', texto:mensaje }); ANC.ocupado=true; ANC.pendiente={ hilo, etiqueta, pregunta:mensaje }; watariPintar();
+  const { data, error }=await watariLlamar({ modo:'chat', hilo, contexto:[ANC.contexto, 'Su estado general:\n'+watariEstado()].filter(Boolean).join('\n\n'), mensaje });
+  ANC.ocupado=false; ANC.pendiente=null;
+  const respuesta = error ? `No pude responder: ${error}` : data.texto + (data.guardado===false ? '\n\n*(Esta respuesta no quedó guardada en el historial.)*' : '');
+  if(ANC.hilo!==hilo){   // te cambiaste de conversación mientras pensaba: allá queda guardada
+    if(!error) showToast(`Watari respondió en «${etiqueta}»${data.guardado===false?', pero no quedó guardado':''}`);
+    else showToast('Watari no pudo responder en «'+etiqueta+'»: '+error);
+    watariPintar(); return;
+  }
+  ANC.msgs.push({ rol:'assistant', texto:respuesta });
   watariPintar();
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && ANC.abierto) watariCerrar(); });
@@ -116,24 +126,37 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape' && ANC.abierto) wat
 async function watariCorregir(){
   const R=IN_RUN; if(!R) return; const it=R.items[R.i];
   if(!(R.tuya||'').trim()){ showToast('Escribe tu respuesta para que Watari la corrija'); return; }
-  R.corrigiendo=true; inPintar();
+  if(R.corrigiendo) return;
+  const idx=R.i, tok=R.corrTok=(R.corrTok||0)+1;
+  R.corrigiendo=true; R.correccionAviso=null; inPintar();
   const d=watariDonde(), V=(typeof U_VER!=='undefined'&&U_VER)||{};
   const plano = s => String(s||'').replace(/<[^>]+>/g,'');
   const { data, error }=await watariLlamar({ modo:'corregir', hilo:d.hilo, contexto:d.contexto, enunciado:plano(it.q), modelo:plano(it.sol), respuesta:R.tuya, carrera:V.c, ramo:V.r, unidad:V.u });
+  if(IN_RUN!==R || R.corrTok!==tok || R.i!==idx || R.fase!=='modelo'){
+    if(R.corrTok===tok) R.corrigiendo=false;
+    showToast(IN_RUN!==R ? 'Cerró la serie antes de que llegara la corrección de Watari: no se anotó.' : R.fase==='fin' ? 'Terminó la serie antes de que llegara la corrección de Watari: no se anotó.' : 'La corrección de Watari llegó cuando ya estaba en otro problema: no se anotó.');
+    return;
+  }
   R.corrigiendo=false;
   if(error){ showToast(error); inPintar(); return; }
+  if(data.nota===null){ R.correccionAviso=data; inPintar(); return; }   // sin nota: vuelve a pedirla o califíquese
   R.correccion=data;
-  R.res[R.i]={ ok: data.nota!==null && data.nota>=4, m:it.m, tema:it.tema };
+  R.res[idx]={ ok: data.nota>=4, m:it.m, tema:it.tema };
+  if(data.guardado===false) showToast('La corrección no quedó guardada en el historial de Watari');
   inPintar();
 }
 function watariCorreccionHtml(c){
-  return `<div class="in-fb ${c.nota!==null&&c.nota>=4?'ok':'bad'} anc-correccion"><b>Watari · ${c.nota===null?'sin nota':'nota '+notaTxt(c.nota)} · ${esc(c.veredicto)}</b>${c.error_principal?`<span>${esc(c.error_principal)}</span>`:''}<div class="anc-coment">${watariMd(c.comentario||'')}</div></div>`;
+  return `<div class="in-fb ${c.nota===null?'':c.nota>=4?'ok':'bad'} anc-correccion"><b>${c.nota===null?'Watari no alcanzó a calificar: pídaselo de nuevo o califíquese':'Watari · nota '+notaTxt(c.nota)+(c.veredicto?' · '+esc(c.veredicto):'')}</b>${c.error_principal?`<span>${esc(c.error_principal)}</span>`:''}<div class="anc-coment">${watariMd(c.comentario||'')}</div></div>`;
 }
 
 /* ---------- preguntas nuevas para un ramo o una unidad ---------- */
 async function watariQuiz(cid, cod, u, tipo){
   const r=uRamo(cid,cod), b=event?.target?.closest?.('button');
-  if(!r?.uni) return;
+  if(!r?.uni || (u!==null && !r.uni[u])) return;
+  const clave=[cid,cod,u,tipo].join('|'), titulo = u!==null ? `${cod} · Unidad ${u+1} · quiz nuevo de Watari` : `${cod} · simulacro nuevo de Watari`;
+  const iniciar = items => inIniciar('ramo', titulo, items, ()=>watariQuiz(cid,cod,u,tipo), uOpts(cid,cod,u,tipo==='prueba'?'prueba':'quiz'));
+  if(WATARI.quizListo[clave]){ const items=WATARI.quizListo[clave]; delete WATARI.quizListo[clave]; iniciar(items); return; }
+  const antes={ pag:currentPage, ver:JSON.stringify(U_VER||null), run:IN_RUN };
   const un = u!==null ? r.uni[u] : null, n = tipo==='prueba' ? 12 : 6;
   const temas = un ? `Unidad ${u+1}: ${un.t}. Lectura obligatoria: ${un.lect}` : r.uni.map((x,i)=>`Unidad ${i+1}: ${x.t} (${x.lect})`).join(' ');
   const contexto = `${CARRERAS[cid].nombre}, ramo ${cod} ${r.nom}: ${r.desc} ${temas}`;
@@ -143,8 +166,14 @@ async function watariQuiz(cid, cod, u, tipo){
   if(b && b.isConnected){ b.disabled=false; b.textContent=b.dataset.txt; }
   if(error){ showToast(error); return; }
   const items=data.preguntas.map(p=>({ t:'mc', m:'u', q:esc(p.pregunta), opts:p.opciones.map(esc), ok:p.correcta, exp:esc(p.explicacion) }));
-  const titulo = un ? `${cod} · Unidad ${u+1} · quiz nuevo de Watari` : `${cod} · simulacro nuevo de Watari`;
-  inIniciar('ramo', titulo, items, ()=>watariQuiz(cid,cod,u,tipo), uOpts(cid,cod,u,tipo==='prueba'?'prueba':'quiz',true));
+  if(data.guardado===false) showToast('Las preguntas no quedaron guardadas en el historial de Watari');
+  const seFue = currentPage!==antes.pag || JSON.stringify(U_VER||null)!==antes.ver, vivo = IN_RUN && IN_RUN.fase!=='fin';
+  if(seFue || IN_RUN!==antes.run || vivo){
+    WATARI.quizListo[clave]=items;
+    showToast(`El ${tipo==='prueba'?'simulacro':'quiz'} nuevo de Watari para ${cod}${u!==null?', unidad '+(u+1):''} está listo: apriete el botón de nuevo ${seFue?'cuando vuelva':'cuando termine esta serie'}.`);
+    return;
+  }
+  iniciar(items);
 }
 
 /* ---------- corregir un texto de Escritura ---------- */
@@ -164,7 +193,7 @@ function watariCorregirTexto(){
    - Chispas: Watari conecta cada chispa nueva y le sugiere destino.
    - El modelo de Claude que usa Watari, elegido en Configuración.
    ============================================================ */
-const WATARI = { modelo:'claude-opus-5-5', perfil:'', nota:null, notaPedida:false, cargado:false };
+const WATARI = { modelo:'claude-opus-5-5', perfil:'', nota:null, notaPedida:null, notaEspera:0, quizListo:{}, cargado:false };
 const WATARI_MODELOS = [
   { id:'claude-fable-5-2', nom:'Fable 5.2', d:'El más capaz de Claude. Piensa más hondo; tarda un poco más y cuesta el doble que Opus.' },
   { id:'claude-opus-5-5', nom:'Opus 5.5', d:'Muy capaz y más ágil: el equilibrio. Viene por defecto.' },
@@ -203,7 +232,8 @@ function watariEstado(){
     }
   }catch(e){ console.error('watariEstado U:',e); }
   try{
-    if(typeof IN!=='undefined' && typeof inRacha==='function'){
+    if(typeof IN!=='undefined' && IN.estado!=='ok' && IN.estado!=='demo') L.push('Inglés: no se pudo leer el avance ('+(IN.err||IN.estado)+'). No asumas que va en cero.');
+    else if(typeof IN!=='undefined' && typeof inRacha==='function'){
       const r=inRacha(), mods=['gramatica','vocabulario','lectura','pronunciacion','escucha','escritura','canciones'];
       const prec=mods.map(m=>{ const p=inPrecision(m,30); return p.tot?`${m} ${p.pct} % (${p.tot} ítems)`:null; }).filter(Boolean);
       const debiles=GRAMATICA.map(t=>({ t, p:inPrecision('gramatica',60,t.id) })).filter(x=>x.p.tot>=5).sort((a,b)=>a.p.pct-b.p.pct).slice(0,3).map(x=>`${x.t.titulo} ${x.p.pct} %`);
@@ -214,7 +244,8 @@ function watariEstado(){
     }
   }catch(e){ console.error('watariEstado Inglés:',e); }
   try{
-    if(typeof CHISPAS!=='undefined'){
+    if(typeof CHISPAS_ESTADO!=='undefined' && CHISPAS_ESTADO!=='ok' && CHISPAS_ESTADO!=='demo') L.push('Chispas: no se pudieron leer. No asumas que no hay.');
+    else if(typeof CHISPAS!=='undefined'){
       const v=CHISPAS.filter(c=>c.estado==='viva').length;
       L.push(`Chispas: ${CHISPAS.length} en total, ${v} vivas.`+(CHISPAS.length?' Las últimas: '+CHISPAS.slice(0,3).map(c=>`«${recorte(c.texto,140)}»`).join(' · '):''));
     }
@@ -230,12 +261,14 @@ function watariEstado(){
 /* ---------- la nota del día en Hoy ---------- */
 function watariNotaHoy(){
   if(watariDemo() || !WATARI.cargado) return '';
-  if(WATARI.nota && WATARI.nota.dia===inDia()) return esc(WATARI.nota.texto);
-  if(!WATARI.notaPedida){
-    WATARI.notaPedida=true;
-    watariLlamar({ modo:'nota', dia:inDia(), contexto:watariEstado() }).then(({ data, error })=>{
-      if(error){ console.error('Nota de Watari:',error); return; }
-      WATARI.nota=data;
+  const hoy=inDia();
+  if(!(WATARI.nota && WATARI.nota.dia===hoy)){ try{ const l=JSON.parse(localStorage.getItem('ryu-watari-nota')||'null'); if(l && l.dia===hoy && l.texto) WATARI.nota=l; }catch(e){} }
+  if(WATARI.nota && WATARI.nota.dia===hoy) return esc(WATARI.nota.texto);
+  if(WATARI.notaPedida!==hoy && Date.now()>=WATARI.notaEspera){
+    WATARI.notaPedida=hoy;
+    watariLlamar({ modo:'nota', dia:hoy, contexto:watariEstado() }).then(({ data, error })=>{
+      if(error){ console.error('Nota de Watari:',error); WATARI.notaPedida=null; WATARI.notaEspera=Date.now()+10*60*1000; return; }
+      WATARI.nota=data; try{ localStorage.setItem('ryu-watari-nota', JSON.stringify({ dia:data.dia, texto:data.texto })); }catch(e){}
       const el=document.querySelector('.ry-watari');
       if(el){ el.style.opacity='0'; setTimeout(()=>{ el.textContent=data.texto; el.style.opacity=''; },220); }
     });
@@ -252,11 +285,11 @@ async function watariConectarChispa(id, b){
   const { data, error }=await watariLlamar({ modo:'chispa', id:c.id, texto:c.texto, fuente:c.fuente||'', contexto:watariEstado() });
   c._conectando=false;
   if(error){ if(b&&b.isConnected){ b.disabled=false; b.textContent='Conectar con Watari'; } showToast('Watari no conectó la chispa: '+error); return; }
-  c.watari=data.watari; if(!c.l_id && data.l && data.l!=='ninguno') c.l_id=data.l;
+  c.watari=data.watari; if(data.guardado!==false && !c.l_id && data.l && data.l!=='ninguno') c.l_id=data.l;
   // vuelve a dibujar solo si se ve una chispa y no estás escribiendo en la página
   const a=document.activeElement, escribiendo=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.view-in');
   if(document.querySelector('.ry-chispa') && !escribiendo) rerender();
-  showToast('Watari conectó tu chispa');
+  showToast(data.guardado===false ? 'Watari la conectó, pero no quedó guardado: si recargas, se pierde' : 'Watari conectó tu chispa');
 }
 
 /* ---------- Configuración: el modelo y lo que Watari sabe de ti ---------- */

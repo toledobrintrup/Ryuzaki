@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V45';
+const RYU_VERSION = 'V46';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '30.11.2026 11:08';
+const RYU_FECHA = '30.11.2026 11:48';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -2091,7 +2091,8 @@ function clock(){
 }
 /* ============================================================
    EN VIVO · la cinta de abajo y la barra de arriba, solo con datos reales
-   - Mercado: mindicador.cl (dólar, euro, UF, cobre y bitcoin), cada 30 min.
+   - Mercado: mindicador.cl (dólar, euro, cobre y bitcoin) y la UF oficial del SII
+     (función uf de Supabase, porque el SII no deja leer su página desde el navegador), cada 30 min.
    - Clima: donde estés. La ubicación del navegador se redondea a 1 decimal
      (unos 10 km) antes de mandarla a Open-Meteo. Sin permiso: Puerto Varas.
    - Tu pulso: datos de la app (Inglés, La U, chispas) y las becas de la UAI.
@@ -2126,17 +2127,29 @@ async function vivoJson(url, ms=9000){
 /* ---------- mercado ---------- */
 /* mindicador.cl es lento (a veces 10 a 30 s): se espera hasta 45 s y el último
    valor real queda guardado con su fecha, para mostrarlo al tiro la próxima vez */
-const MERCADO_FUENTES=[['dolar','dolar'],['euro','euro'],['uf','uf'],['cobre','libra_cobre'],['btc','bitcoin']];
+const MERCADO_FUENTES=[['dolar','dolar'],['euro','euro'],['cobre','libra_cobre'],['btc','bitcoin']];   // la UF viene del SII
 const MERCADO = (()=>{ try{ return JSON.parse(localStorage.getItem('ryu-mercado')||'{}')||{}; }catch(e){ return {}; } })();
 function mercadoPintar(k){
   const m=MERCADO[k]; if(!m || !isFinite(m.v)) return;
   let cambio='', dir='';
   if(m.p){ const x=Math.round((m.v-m.p)/m.p*1000)/10; cambio=(x>0?'+':'')+vivoNum(x,1)+'%'; dir=x>0?'up':x<0?'dn':''; }
   const val = k==='cobre' ? `US$ ${vivoNum(m.v,2)}/lb` : k==='btc' ? `US$ ${vivoNum(m.v,0)}` : `$ ${vivoNum(m.v,2)}`;
-  vivoSet(k, val, cambio, dir, `Fuente: mindicador.cl · valor del ${vivoFecha(m.f)}${m.p?' · cambio contra el dato anterior':''}`);
+  vivoSet(k, val, cambio, dir, `Fuente: ${m.s||'mindicador.cl'} · valor del ${vivoFecha(m.f)}${m.p?(m.s==='SII'?' · cambio contra el día anterior':' · cambio contra el dato anterior'):''}`);
   if(k==='dolar'){ const u=document.getElementById('ro-usd'); if(u){ u.textContent='$ '+vivoNum(m.v,2); u.parentElement.title=`Fuente: mindicador.cl · valor del ${vivoFecha(m.f)}`; } }
 }
+/* la UF del día, del SII */
+async function ufSii(){
+  const db=getDb(); if(!db) throw new Error('la librería de Supabase no cargó');
+  const { data, error }=await db.functions.invoke('uf',{ method:'GET' });
+  if(error) throw error;
+  if(!data || !isFinite(+data.valor) || !/^\d{4}-\d{2}-\d{2}$/.test(data.fecha||'')) throw new Error(data?.error||'sin datos');
+  return data;
+}
 async function mercadoLoad(reintento){
+  const guardar=()=>{ try{ localStorage.setItem('ryu-mercado', JSON.stringify(MERCADO)); }catch(e){} };
+  const ufP=Promise.race([ufSii(), new Promise((_,no)=>setTimeout(()=>no(new Error('el SII no respondió a tiempo')),25000))]).then(v=>{
+    MERCADO.uf={ v:+v.valor, p:isFinite(+v.anterior)&&+v.anterior>0 ? +v.anterior : null, f:v.fecha, s:'SII' }; mercadoPintar('uf'); guardar(); return 0;
+  }, e=>{ console.warn('mercado uf (SII):', e?.message||e); return 1; });
   const res=await Promise.allSettled(MERCADO_FUENTES.map(([,c])=>vivoJson('https://mindicador.cl/api/'+c, 45000)));
   let fallas=0;
   res.forEach((r,i)=>{
@@ -2145,7 +2158,8 @@ async function mercadoLoad(reintento){
     MERCADO[k]={ v:+serie[0].valor, p:serie[1]&&isFinite(+serie[1].valor) ? +serie[1].valor : null, f:String(serie[0].fecha).slice(0,10) };
     mercadoPintar(k);
   });
-  try{ localStorage.setItem('ryu-mercado', JSON.stringify(MERCADO)); }catch(e){}
+  guardar();
+  fallas+=await ufP;
   if(fallas && !reintento) setTimeout(()=>mercadoLoad(true), 2*60*1000);   // un segundo intento a los 2 minutos
 }
 
@@ -2273,7 +2287,7 @@ $('#logout-btn').addEventListener('click',authSalir);
 boot();
 clock(); setInterval(clock,1000);
 ticker(); pulsoPintar();
-MERCADO_FUENTES.forEach(([k])=>mercadoPintar(k));   // el último valor real guardado, mientras llega el nuevo
+[...MERCADO_FUENTES.map(([k])=>k),'uf'].forEach(k=>mercadoPintar(k));   // el último valor real guardado, mientras llega el nuevo
 mercadoLoad(); setInterval(()=>mercadoLoad(), 30*60*1000);
 setInterval(()=>{ if(CLIMA.u) climaLoad(); pulsoPintar(); }, 20*60*1000);
 if(RYU_DEMO) climaLoad();
