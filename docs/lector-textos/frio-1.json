@@ -1,0 +1,89 @@
+{
+ "id": "frio-1",
+ "titulo": "Culto exclusivo a la ciencia llamada práctica",
+ "autor": "Santiago Ramón y Cajal",
+ "obra": "Reglas y consejos sobre investigación científica (Los tónicos de la voluntad), cap. II 'Preocupaciones del principiante', apartado c",
+ "traduccion": null,
+ "edicion": "5.ª edición, Madrid, 1920 (Imp. y Librería de Nicolás Moya), págs. 30-36",
+ "fuente_url": "https://commons.wikimedia.org/wiki/File:Reglas_y_consejos_sobre_investigaci%C3%B3n_cient%C3%ADfica_-_bdh0000196632.pdf",
+ "dominio_publico": "Escrito en castellano por Santiago Ramón y Cajal (1852 - Madrid, 17 de octubre de 1934); no hay traductor. En Chile la Ley 17.336 protege la obra durante la vida del autor y 70 años más (art. 10); el plazo terminó en octubre de 2004 y la obra es del patrimonio cultural común (art. 11 a), de uso libre respetando paternidad e integridad. También es de dominio público en España (vida más 80 años para autores muertos antes de 1987) y en EE. UU. (esta edición es de 1920). Facsímil digitalizado por la Biblioteca Nacional de España (bdh0000196632).",
+ "ref_sistema": "parrafo",
+ "nota_ref": "Párrafos numerados ¶1 a ¶8 según los cortes del libro.",
+ "nota_texto": "Fragmento continuo, transcrito del facsímil de 1920 y cotejado contra las imágenes de las páginas. Empieza al inicio del apartado y termina a mitad del último párrafo, antes del ejemplo histórico de la fotografía (Porta, Daguerre). Se omiten las dos notas al pie del autor (una cita de Echegaray y un dato sobre la fábrica de Jena) y sus llamadas. Se respeta la ortografía de 1920 (trasmite, fué) y la grafía 'Herz' por Hertz. La cita que empieza con « no tiene comillas de cierre en el impreso; así se deja. Se quitan las cursivas.",
+ "erratas": [
+  {
+   "impreso": "aprovechamieno",
+   "corregido": "aprovechamiento",
+   "ref": "¶5"
+  }
+ ],
+ "tipo": "argumentativo",
+ "dificultad": "media alta",
+ "parrafos": [
+  {
+   "ref": "¶1",
+   "texto": "Otro de los vicios de pensamiento que importa combatir a todo trance es la falsa distinción en ciencia teórica y ciencia práctica, con la consiguiente alabanza de la última y el desprecio sistemático de la primera. Y este error se trasmite a la juventud, desviándola de toda labor de inquisición desinteresada."
+  },
+  {
+   "ref": "¶2",
+   "texto": "No son, ciertamente, las gentes del oficio las que incurren en semejante falta de apreciación, sino muchos abogados, literatos, industriales y, desgraciadamente, hasta algunos estadistas conspicuos, cuyas iniciativas de tan graves consecuencias pueden ser para la obra de la cultura patria."
+  },
+  {
+   "ref": "¶3",
+   "texto": "A estos tales no se les caen de la boca las siguientes frases: «Menos doctores y más industriales. Las naciones no miden su grandeza por lo que saben, sino por la copia de conquistas científicas aplicadas al comercio, a la industria, a la agricultura, a la medicina y al arte militar. Dejemos a los cachazudos y linfáticos tudescos con sus sutiles indagaciones de ciencia pura, con su loco afán de escudriñar los últimos resortes de la vida, y consagrémonos por nuestra parte a sacar el jugo práctico de los principios de la Ciencia, encarnándolos en positivas mejoras de la existencia humana. España ha menester máquinas para nuestros trenes y barcos, fórmulas prácticas para la agricultura y la industria, fábricas de abonos, higiene racional; en suma, cuanto contribuya a fomentar la población, riqueza y bienestar de los pueblos. Líbrenos Dios de sabios ociosos, entretenidos en especulaciones sutiles, o entregados a la conquista de lo menudo, que si no costara demasiado caro, podría calificarse de pasatiempo frívolo y hasta ridículo."
+  },
+  {
+   "ref": "¶4",
+   "texto": "Tal es el cúmulo de inepcias que a cada paso formulan los que, al viajar por el extranjero, ven, por un espejismo extraño, el progreso en los efectos y no en las causas; los que, en sus cortos alcances, no advierten esos hilos misteriosos que enlazan la fábrica con el laboratorio, como el arroyo a su manantial. Creen de buena fe que, tanto los sabios como los pueblos, forman dos grupos: los que pierden el tiempo en especulaciones de ciencia pura y estéril, y los que saben hallar hechos de aplicación inmediata al aumento y comodidad de la vida."
+  },
+  {
+   "ref": "¶5",
+   "texto": "¿Tendremos necesidad de patentizar lo absurdo de esta doctrina? ¿Habrá alguno tan menguado de sindéresis que no repare que allí donde los principios o los hechos son descubiertos brotan también, por modo inmediato, las aplicaciones? En Alemania, en Francia, en Inglaterra, la fábrica vive en íntima comunión con el laboratorio, y por lo común el iniciador mismo de la verdad científica dirige, ora por sí, ora mediante sociedades explotadoras, el aprovechamiento industrial. Semejantes alianzas saltan a la vista en esas grandes fábricas de colores de anilina, que constituyen uno de los filones más prósperos de la industria alemana, suiza y francesa. Tan notorio es este hecho, que huelgan aquí ejemplos demostrativos. Empero, por recientes y significativos, quiero citaros dos: la grande industria de la construcción de objetivos de precisión (micrográficos, fotográficos y astronómicos), creada en Alemania por los profundos estudios de óptica matemática del profesor Abbe, de Jena, y los cuales aseguran a la Prusia un monopolio de valor enorme que sufraga el mundo entero, y la fabricación de sueros terapéuticos, nacida en Berlín y perfeccionada en París, y en la cual intervienen, como es natural y legítimo, Behring y Roux, creadores de los principios científicos de la sueroterapia."
+  },
+  {
+   "ref": "¶6",
+   "texto": "Cultivemos la ciencia por sí misma, sin considerar por el momento las aplicaciones. Estas llegan siempre; a veces tardan años, a veces, siglos. Poco importa que una verdad científica sea aprovechada por nuestros hijos o por nuestros nietos. Medrada andaría la causa del progreso si Galvani, si Volta, si Faraday, si Herz, descubridores de los hechos fundamentales de la ciencia de la electricidad, hubieran menospreciado sus hallazgos por carecer entonces de aplicación industrial."
+  },
+  {
+   "ref": "¶7",
+   "texto": "Dejamos consignado que lo inútil, aun aceptando el punto de vista humano (con las necesarias restricciones de tiempo y lugar), no existe en la Naturaleza. Y, en último extremo, aun cuando no fuera posible poner al servicio de nuestra comodidad y provecho ciertas conquistas científicas, siempre quedaría una utilidad positiva: la noble satisfacción de nuestra curiosidad satisfecha y la fruición incomparable causada en el ánimo por el sentimiento de nuestro poder ante la dificultad vencida."
+  },
+  {
+   "ref": "¶8",
+   "texto": "En suma; al abordar un problema, considerémoslo en sí mismo, sin desviarnos por motivos segundos, cuya perspectiva, dispersando la atención, mermaría nuestra fuerza analítica. En la lucha con la Naturaleza, el biólogo, como el astrónomo, debe prescindir de la tierra que habita y concentrar su mirada en la serena región de las ideas, donde, tarde o temprano, surgirá la luz de la verdad. Establecido el hecho nuevo, las aplicaciones vendrán a su sazón, es decir, cuando aparezca otro hecho capaz de fecundarlo; pues, como es bien sabido, el invento no es otra cosa que la conjunción de dos o más verdades en una resultante útil. La Ciencia registra muchos hechos cuya utilidad es actualmente desconocida; pero, al cabo de unos lustros, o acaso de siglos, ve la luz una nueva verdad que tiene con aquéllos misteriosas afinidades, y la criatura industrial resultante se llama fotografía, fonógrafo, análisis espectral, telegrafía sin hilos, vuelo mecánico, etc. Trátase siempre de una síntesis a corto o a largo plazo."
+  }
+ ],
+ "tramos": [
+  {
+   "titulo": "Lectura en frío: ciencia pura y ciencia aplicada",
+   "desde": "¶1",
+   "hasta": "¶8"
+  }
+ ],
+ "pauta": [
+  {
+   "idea": "Tesis: es un error separar ciencia 'teórica' y 'práctica' para alabar la segunda y despreciar la primera, porque aparta a los jóvenes de la investigación desinteresada.",
+   "ref": "¶1"
+  },
+  {
+   "idea": "El error no viene de los científicos sino de abogados, literatos, industriales y estadistas, que piden 'menos doctores y más industriales' y solo valoran lo aplicable de inmediato.",
+   "ref": "¶3"
+  },
+  {
+   "idea": "Confunden los efectos con las causas: no ven el hilo que une la fábrica con el laboratorio, como el arroyo con su manantial.",
+   "ref": "¶4"
+  },
+  {
+   "idea": "Donde se descubren principios nacen las aplicaciones: en Alemania, Francia e Inglaterra la industria vive del laboratorio (anilinas, la óptica de Abbe, los sueros de Behring y Roux).",
+   "ref": "¶5"
+  },
+  {
+   "idea": "Hay que cultivar la ciencia por sí misma: las aplicaciones llegan siempre, aunque tarden años o siglos (Galvani, Volta, Faraday, Hertz); y aun sin ellas queda la satisfacción de la curiosidad y de la dificultad vencida.",
+   "ref": "¶6"
+  },
+  {
+   "idea": "Conclusión: estudiar el problema en sí mismo; el invento es la unión de dos o más verdades, una síntesis a corto o largo plazo.",
+   "ref": "¶8"
+  }
+ ]
+}

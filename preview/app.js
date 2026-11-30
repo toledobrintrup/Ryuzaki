@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V46';
+const RYU_VERSION = 'V47';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '30.11.2026 11:48';
+const RYU_FECHA = '30.11.2026 13:57';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -667,7 +667,7 @@ async function entrarApp(){
   // Con la sesión ya guardada, esto puede correr antes de que carguen ingles.js,
   // licenciaturas.js y watari.js: hay que esperarlos o su avance no se lee
   if(document.readyState==='loading') await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{ once:true }));
-  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), ...[typeof inglesLoad==='function'?inglesLoad:null, typeof uLoad==='function'?uLoad:null, typeof watariAjustesLoad==='function'?watariAjustesLoad:null].map(f=>f?Promise.resolve().then(f).catch(e=>{ console.error('carga:',e); return { error:e?.message||String(e) }; }):Promise.resolve({}))]);
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), ...[typeof inglesLoad==='function'?inglesLoad:null, typeof uLoad==='function'?uLoad:null, typeof watariAjustesLoad==='function'?watariAjustesLoad:null, typeof lectorLoad==='function'?lectorLoad:null].map(f=>f?Promise.resolve().then(f).catch(e=>{ console.error('carga:',e); return { error:e?.message||String(e) }; }):Promise.resolve({}))]);
   // cada pieza opcional se cae sola: un archivo que no cargó no bota el ingreso
   go(currentPage||'dashboard');
   climaLoad();

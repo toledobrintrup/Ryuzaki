@@ -477,8 +477,8 @@ function uBordeHtml(cid){
 }
 /* un bloque plegable para lo que acompaña a la malla */
 const uPliegue = (titulo, n, cuerpo, abierto) => `<details class="card u-pliegue"${abierto?' open':''}><summary><span class="ry-label">${sq('u')}${titulo}</span><span class="u-n">${n}</span><i aria-hidden="true">+</i></summary><div class="u-pliegue-c">${cuerpo}</div></details>`;
-function uTextoHtml(t,i){
-  return `<div class="u-libro"><span class="a">${i===0?'Principal':'También'} · ${t.acceso==='comprar'?'Comprar':'En línea'}</span><b>${esc(t.obra)}</b>${t.url?`<a class="ry-link" href="${esc(t.url)}" target="_blank" rel="noopener">Abrir →</a>`:''}</div>`;
+function uTextoHtml(t,i,cod){
+  return `<div class="u-libro"><span class="a">${i===0?'Principal':'También'} · ${t.acceso==='comprar'?'Comprar':'En línea'}</span><b>${esc(t.obra)}</b><span class="u-libro-acc">${t.url?`<a class="ry-link" href="${esc(t.url)}" target="_blank" rel="noopener">Abrir →</a>`:''}${cod && typeof lecDesdeRamo==='function'?`<a class="ry-link" href="#" onclick="lecDesdeRamo('${cod}',${i});return false">Leer con Watari →</a>`:''}</span></div>`;
 }
 function uBibliotecaHtml(c){
   const vistos=new Map();
@@ -591,7 +591,7 @@ function uRamoPagina(){
   <section class="card in-temario">${r.uni.map((un,i)=>{ const st=uUnidad(cid,cod,i);
     return `<a class="in-tema u-uni" href="#" onclick="uAbrir('${cid}','${cod}',${i});return false"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${un.t}</b><span>${un.lect}</span></span><span class="u-checks"><i class="${st.lectura?'on':''}" title="Lectura"></i><i class="${st.guia?'on':''}" title="Guía"></i><i class="${st.quiz!==null&&st.quiz>=60?'on':st.quiz!==null?'mal':''}" title="Quiz"></i><i class="${st.problemas?'on':''}" title="Problemas"></i></span><span class="p">${st.quiz===null?'—':st.quiz+' %'}</span><span class="arr">→</span></a>`; }).join('')}</section>`:''}
   ${rySec('Textos',['u'])}
-  <section class="card">${r.textos.length?`<div class="u-libros">${r.textos.map(uTextoHtml).join('')}</div>`:emptyState('Sin lista fija','Los textos salen del tema que elijas.')}</section>
+  <section class="card">${r.textos.length?`<div class="u-libros">${r.textos.map((t,i)=>uTextoHtml(t,i,r.cod)).join('')}</div>`:emptyState('Sin lista fija','Los textos salen del tema que elijas.')}</section>
   ${r.mit.length?`${rySec('MIT OpenCourseWare · para practicar',['u'])}
   <section class="card"><div class="u-libros">${r.mit.map(m=>`<div class="u-libro"><span class="a">${esc(m.calce)}${m.materiales?.length?' · '+esc(m.materiales.join(', ')):''}</span><b>${esc(m.curso)}</b><span class="m">${esc(m.nota)}</span><a class="ry-link" href="${esc(m.url)}" target="_blank" rel="noopener">Abrir →</a></div>`).join('')}</div></section>`:''}
   ${r.pre.length?`<div class="ry-quiet">${sq('u')}<span class="k">Pide antes</span><span class="t">${r.pre.map(p=>U_IDX[p]?`${uLink(p)} ${esc(U_IDX[p].nom)}`:p).join(' · ')}</span></div>`:''}
