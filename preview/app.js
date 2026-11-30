@@ -55,7 +55,7 @@ const LS = [
     acervo:[],
     obras:['Módulo aprobado','Demostración escrita'],
     paso:'Decidir si la U basta o si tomas el módulo MST124 de la Open University.',
-    tablero:['Licenciatura en Matemáticas','lic-mat'] },
+    tablero:['Licenciatura en Matemáticas con Física','lic-mat'] },
   { id:'l-escritor', nombre:'L-Escritor', grupo:'Pensar', glyph:'pluma', propuesta:true,
     mision:'Escribir lo que piensas y lo que sientes: artículos, poemas y letras.',
     acervo:[],
@@ -91,17 +91,17 @@ const L_GRUPOS = [['Crear','ele'],['Pensar','ele'],['Negocios','negocios']];
 
 /* las facultades de la U */
 const FACULTADES = [
-  { id:'filosofia',   nombre:'Filosofía y Teología',   glyph:'libro', ruta:'lic-fil',
-    lineas:'Licenciatura de 8 semestres: de Platón a Ricoeur, pasando por Agustín, Aquino, Kant y Heidegger' },
+  { id:'filosofia',   nombre:'Filosofía',              glyph:'libro', ruta:'lic-fil',
+    lineas:'Licenciatura en cinco Partes, pluralista y laica: Grecia, China e India desde el comienzo; Aquino y Kant a fondo; América Latina y África' },
   { id:'idiomas',     nombre:'Idiomas',                glyph:'habla', ruta:'ingles',
     lineas:'Inglés, con su propia habitación: teoría, ejercicios, lectura, voz y canciones' },
   { id:'musica',      nombre:'Música',                 glyph:'nota',  ruta:'lic-mus',
-    lineas:'Licenciatura de 8 semestres: armonía tonal y moderna, contrapunto, fuga, orquestación y composición',
+    lineas:'Licenciatura en cinco Partes con el piano de base: clásico, popular y jazz; armonía, contrapunto, composición y los sabores del mundo',
     desc:'La música se estudia de por vida. Estas cátedras no se aprueban: se profundizan.',
     ramos:['Armonía tonal','Armonía moderna','Contrapunto','Composición','Arreglo','Instrumentos: piano, bajo y guitarra'],
     ls:['l-compositor','l-pianista','l-productor'], practica:['Práctica de instrumentos','interprete'] },
   { id:'matematicas', nombre:'Matemáticas',            glyph:'pi',    ruta:'lic-mat',
-    lineas:'Licenciatura de 8 semestres: de la lógica y el cálculo de Spivak al análisis, el álgebra y la topología', desc:'A fondo, desde los fundamentos. De aquí sale L-Matemático.' },
+    lineas:'Licenciatura en cinco Partes con la columna del Tripos de Cambridge: análisis, álgebra, geometría y física teórica', desc:'A fondo, desde los fundamentos. De aquí sale L-Matemático.' },
   { id:'historia',    nombre:'Historia y Geopolítica', glyph:'globo', ruta:'historia',
     lineas:'Historia, geopolítica y economía', desc:'Historia y geopolítica, sin apuro. La economía también vive aquí, porque se cruza con la geopolítica.' },
 ];
@@ -159,7 +159,7 @@ const ROOMS = [
 ];
 /* secciones que no van en el menú: viven dentro de su pieza (parent) */
 const OCULTAS = {
-  filosofia:    { parent:'facultades',      label:'Filosofía y Teología' },
+  filosofia:    { parent:'facultades',      label:'Filosofía' },
   'fac-musica': { parent:'facultades',      label:'Música' },
   interprete:   { parent:'facultades',      label:'Música · Práctica' },
   bajo:         { parent:'facultades',      label:'Música · Bajo' },
@@ -176,7 +176,7 @@ const OCULTAS = {
   construcc:    { parent:'l-constructor',   label:'Construcciones' },
   'fin-pers':   { parent:'l-inversionista', label:'Finanzas personales' },
   finanzas:     { parent:'l-inversionista', label:'Finanzas de negocios' },
-  'lic-mat':    { parent:'facultades',      label:'Licenciatura en Matemáticas' },
+  'lic-mat':    { parent:'facultades',      label:'Licenciatura en Matemáticas con Física' },
   'lic-fil':    { parent:'facultades',      label:'Licenciatura en Filosofía' },
   'lic-mus':    { parent:'facultades',      label:'Licenciatura en Música' },
   ramo:         { parent:'facultades',      label:'Ramo' },
@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V44';
+const RYU_VERSION = 'V45';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '30.11.2026 09:55';
+const RYU_FECHA = '30.11.2026 11:08';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
@@ -667,7 +667,8 @@ async function entrarApp(){
   // Con la sesión ya guardada, esto puede correr antes de que carguen ingles.js,
   // licenciaturas.js y watari.js: hay que esperarlos o su avance no se lee
   if(document.readyState==='loading') await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{ once:true }));
-  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), typeof inglesLoad==='function'?inglesLoad():Promise.resolve({}), typeof uLoad==='function'?uLoad():Promise.resolve({}), typeof watariAjustesLoad==='function'?watariAjustesLoad():Promise.resolve({})]);
+  const [rm,rc]=await Promise.all([maoLoad(), chispasLoad(), ...[typeof inglesLoad==='function'?inglesLoad:null, typeof uLoad==='function'?uLoad:null, typeof watariAjustesLoad==='function'?watariAjustesLoad:null].map(f=>f?Promise.resolve().then(f).catch(e=>{ console.error('carga:',e); return { error:e?.message||String(e) }; }):Promise.resolve({}))]);
+  // cada pieza opcional se cae sola: un archivo que no cargó no bota el ingreso
   go(currentPage||'dashboard');
   climaLoad();
   // Sin esto la app mostraría los datos de ejemplo como si fueran los tuyos
@@ -1828,7 +1829,7 @@ function lPage(l){
       ${vivas.length?vivas.map(c=>chispaItem(c,{acciones:true})).join(''):emptyState('Sin chispas asignadas',`Cuando una chispa diga «esto es para ${l.nombre}», aparece aquí.`)}
     </section>
   </div>
-  ${tab.length?`<div class="ry-quiet">${sq(tab[0][1].startsWith('lic-')?'u':'sistema')}<span class="k">${tab[0][1].startsWith('lic-')?'En la U':'Tablero'}</span><span class="t">${tab[0][1].startsWith('lic-')?'Tu carrera: malla, ramos y notas.':'Cifras de ejemplo, hasta conectar las tuyas.'}</span>${tab.map(t=>`<a href="#" onclick="go('${t[1]}');return false">${t[0]} →</a>`).join('')}</div>`:''}`;
+  ${tab.length?`<div class="ry-quiet">${sq(tab[0][1].startsWith('lic-')?'u':'sistema')}<span class="k">${tab[0][1].startsWith('lic-')?'En la U':'Tablero'}</span><span class="t">${tab[0][1].startsWith('lic-')?'Tu carrera: malla, ramos, horas y exámenes.':'Cifras de ejemplo, hasta conectar las tuyas.'}</span>${tab.map(t=>`<a href="#" onclick="go('${t[1]}');return false">${t[0]} →</a>`).join('')}</div>`:''}`;
 }
 function facPage(fid){
   const f=facById(fid), ch=CHISPAS.filter(c=>c.facultad===fid), conv=CONVENIOS.filter(c=>c.fac===fid);
@@ -2194,8 +2195,8 @@ function pulsoPintar(){
       vivoSet('min', `${inMinutos(-6)} min`, '', '', 'Minutos de inglés en los últimos 7 días');
     }
     if(typeof U!=='undefined' && U.estado==='ok' && typeof uCarrera==='function'){
-      let cred=0, tot=0; Object.keys(CARRERAS).forEach(c=>{ const x=uCarrera(c); cred+=x.cred; tot+=x.credTot; });
-      vivoSet('creditos', `${cred}/${tot} créditos`, '', '', 'Créditos aprobados en tus tres licenciaturas');
+      let ap=0, n=0, h=0; Object.keys(CARRERAS).forEach(c=>{ const x=uCarrera(c); ap+=x.ap; n+=x.n; h+=x.horas; });
+      vivoSet('creditos', `${ap}/${n} ramos`, `${uH(h)} h`, '', 'Ramos aprobados y horas anotadas en tus tres licenciaturas');
     }
     if(CHISPAS_ESTADO==='ok') vivoSet('chispas', String(CHISPAS.filter(c=>c.estado==='viva').length), '', '', 'Chispas que todavía no se cosechan');
     const b=FECHAS_MUNDO.find(f=>/becas/i.test(f.txt(2)));

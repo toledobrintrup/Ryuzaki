@@ -872,7 +872,7 @@ Finally, the episode is published, shared and forgotten by almost everyone excep
     glosa:[['to press','apretar'],['research','investigación'],['host','conductor'],['outline','esquema'],['courage','valentía'],['loyal','fiel']],
     preguntas:[['How do most episodes begin?',['With a question that stays in your mind','With a microphone test','With an advertisement']],['Why do good hosts do research?',['To ask better questions','To sound like experts','To make episodes longer']],['What is usually the hardest part?',['Editing','Recording','Publishing']],['How does the text describe a podcast?',['A long conversation with people you may never meet','A broadcast to the whole world','A lecture for experts']]] },
 ];
-const LECT_FAC = { musica:'Música', filosofia:'Filosofía y Teología', matematicas:'Matemáticas', historia:'Historia y Geopolítica', creacion:'Creación' };
+const LECT_FAC = { musica:'Música', filosofia:'Filosofía', matematicas:'Matemáticas', historia:'Historia y Geopolítica', creacion:'Creación' };
 
 /* ============================================================
    ESCUCHA · dictado por nivel
@@ -949,7 +949,7 @@ function inRunInner(){
   const it=R.items[R.i], n=R.items.length, ultimo=R.i===n-1;
   const prog=R.items.map((_,k)=>`<i class="${R.res[k]?(R.res[k].ok?'ok':'bad'):k===R.i?'now':''}"></i>`).join('');
   return `<section class="card featured in-run">
-    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()" title="${R.opts?.nota?'Lo que no respondas cuenta como malo':'Guarda lo que llevas'}">Terminar aquí</button></div>
+    <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()" title="${R.opts?.nota||R.opts?.completa?'Lo que no respondas cuenta como malo':'Guarda lo que llevas'}">Terminar aquí</button></div>
     <div class="in-run-prog" aria-hidden="true">${prog}</div>
     <div class="in-kind">${IN_TIPO[it.t]||''}${it.m?' · '+(IN_MOD[it.m]||''):''}${it.tema&&temaById(it.tema)?' · '+temaById(it.tema).titulo:''}</div>
     <div class="in-run-body">${inItemHtml(it, R.res[R.i], ultimo)}</div>
@@ -1054,7 +1054,7 @@ async function inTerminar(){
   if('speechSynthesis' in window) speechSynthesis.cancel();
   const resp=R.res.filter(Boolean);
   /* con nota, lo que no alcanzaste a responder cuenta como malo: si no, terminar antes subiría la nota */
-  const res = R.opts?.nota && resp.length ? R.items.map((it,i)=>R.res[i]||{ ok:false, m:it.m, tema:it.tema }) : resp;
+  const res = (R.opts?.nota || R.opts?.completa) && resp.length ? R.items.map((it,i)=>R.res[i]||{ ok:false, m:it.m, tema:it.tema }) : resp;
   R.fase='fin';
   const min=res.length ? Math.max(1, Math.min(120, Math.round((Date.now()-R.inicio)/60000))) : 0;
   const g={}; res.forEach(r=>{ const k=r.m+'|'+(r.tema||''); g[k] ||= { modulo:r.m, tema:r.tema||null, aciertos:0, total:0 }; g[k].total++; if(r.ok) g[k].aciertos++; });

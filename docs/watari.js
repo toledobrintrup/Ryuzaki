@@ -25,17 +25,17 @@ async function watariLlamar(body){
 /* dónde estás: el hilo de la conversación y lo que Watari debe saber */
 function watariDonde(){
   const p=currentPage;
-  if(p==='ramo' && typeof U_VER!=='undefined' && U_VER){
+  if(p==='ramo' && typeof U_VER!=='undefined' && U_VER && typeof uH==='function' && typeof uRamo==='function' && uRamo(U_VER.c,U_VER.r)){
     const { c, r:cod, u }=U_VER, car=CARRERAS[c], r=uRamo(c,cod), e=uRamoEstado(c,r);
     const un = u!==null && r.uni ? r.uni[u] : null, st = un ? uUnidad(c,cod,u) : null;
     return { hilo: un?`${cod}-${u+1}`:cod, etiqueta: un?`${cod} · ${un.t}`:`${cod} · ${r.nom}`,
-      contexto: `${car.nombre}. Ramo ${cod} ${r.nom} (semestre ${r.sem}): ${r.desc} Bibliografía: ${r.lib.map(id=>U_LIBROS[id]?.[1]).filter(Boolean).join('; ')||'por definir'}.`
-        + (un?` Unidad ${u+1}: ${un.t}. Lectura obligatoria: ${un.lect} Guía: ${un.guia} Estado: lectura ${st.lectura?'hecha':'pendiente'}, guía ${st.guia?'hecha':'pendiente'}, mejor nota de quiz ${st.quiz===null?'sin rendir':notaTxt(st.quiz)}.`:'')
-        + ` Nota del ramo: presentación ${e.pres===null?'—':notaTxt(e.pres)}, prueba ${e.prueba===null?'—':notaTxt(e.prueba)}.` };
+      contexto: `${car.nombre}. Ramo ${cod} ${r.nom} (${U_PARTE[r.parte]}, ${r.horas} h, espejo: ${r.espejo}): ${r.desc} Textos: ${r.textos.map(t=>t.obra).join('; ')||'por definir'}. Trabajo semanal: ${r.semanal} Práctica: ${r.practica} Examen: ${r.examen} Producto: ${r.producto}`
+        + (un?` Unidad ${u+1}: ${un.t}. Lectura obligatoria: ${un.lect} Guía: ${un.guia} Estado: lectura ${st.lectura?'hecha':'pendiente'}, guía ${st.guia?'hecha':'pendiente'}, mejor quiz ${st.quiz===null?'sin rendir':st.quiz+' %'}.`:'')
+        + ` Cómo va: ${uH(e.horas)} de ${r.horas} h (práctica ${uH(e.hpract)} de ${r.hpract} h), producto ${e.entrega?'entregado':'pendiente'}, examen ${e.examen?U_RES[e.examen][0]:'sin rendir'}.` };
   }
-  if(/^lic-/.test(p) && typeof CARRERAS!=='undefined'){
+  if(/^lic-/.test(p) && typeof CARRERAS!=='undefined' && CARRERAS[p.slice(4)] && typeof uH==='function'){
     const cid=p.slice(4), car=CARRERAS[cid], s=uCarrera(cid);
-    return { hilo:p, etiqueta:car.nombre, contexto:`${car.nombre}. ${car.lema} Créditos ${s.cred}/${s.credTot}, ramos aprobados ${s.ap}/${car.ramos.length}${s.siguiente?`, sigue ${s.siguiente.r.cod} ${s.siguiente.r.nom}`:''}.` };
+    return { hilo:p, etiqueta:car.nombre, contexto:`${car.titulo}, en cinco Partes. ${car.lema} Horas anotadas ${uH(s.horas)} de ${uH(s.horasTot)}, ramos aprobados ${s.ap}/${s.n}, va en ${U_PARTE[s.parte]}${s.siguiente?`, sigue ${s.siguiente.r.cod} ${s.siguiente.r.nom}`:''}.` };
   }
   if(p==='in-grama' && typeof IN_TEMA!=='undefined' && IN_TEMA){ const t=temaById(IN_TEMA), pr=inPrecision('gramatica',3650,t.id);
     return { hilo:'in-'+t.id, etiqueta:`Inglés · ${t.titulo}`, contexto:`Habitación Inglés, gramática: ${t.titulo} (${t.en}, nivel ${t.nivel}). Su precisión en este tema: ${pr.pct===null?'sin practicar':pr.pct+' %'}.` }; }
@@ -133,6 +133,7 @@ function watariCorreccionHtml(c){
 /* ---------- preguntas nuevas para un ramo o una unidad ---------- */
 async function watariQuiz(cid, cod, u, tipo){
   const r=uRamo(cid,cod), b=event?.target?.closest?.('button');
+  if(!r?.uni) return;
   const un = u!==null ? r.uni[u] : null, n = tipo==='prueba' ? 12 : 6;
   const temas = un ? `Unidad ${u+1}: ${un.t}. Lectura obligatoria: ${un.lect}` : r.uni.map((x,i)=>`Unidad ${i+1}: ${x.t} (${x.lect})`).join(' ');
   const contexto = `${CARRERAS[cid].nombre}, ramo ${cod} ${r.nom}: ${r.desc} ${temas}`;
@@ -142,7 +143,7 @@ async function watariQuiz(cid, cod, u, tipo){
   if(b && b.isConnected){ b.disabled=false; b.textContent=b.dataset.txt; }
   if(error){ showToast(error); return; }
   const items=data.preguntas.map(p=>({ t:'mc', m:'u', q:esc(p.pregunta), opts:p.opciones.map(esc), ok:p.correcta, exp:esc(p.explicacion) }));
-  const titulo = un ? `${cod} · Unidad ${u+1} · quiz nuevo de Watari` : `${cod} · prueba nueva de Watari`;
+  const titulo = un ? `${cod} · Unidad ${u+1} · quiz nuevo de Watari` : `${cod} · simulacro nuevo de Watari`;
   inIniciar('ramo', titulo, items, ()=>watariQuiz(cid,cod,u,tipo), uOpts(cid,cod,u,tipo==='prueba'?'prueba':'quiz',true));
 }
 
@@ -189,13 +190,16 @@ function watariEstado(){
   L.push('Ahora: '+new Date().toLocaleString('es-CL',{ weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'America/Santiago' }));
   try{
     if(typeof CARRERAS!=='undefined' && typeof uCarrera==='function'){
-      Object.keys(CARRERAS).forEach(cid=>{
-        const car=CARRERAS[cid], s=uCarrera(cid);
-        const curso=s.est.filter(x=>x.e.estado==='curso').map(x=>`${x.r.cod} ${x.r.nom} (unidades listas ${x.e.listas}/${x.e.n}, mejor prueba ${x.e.prueba===null?'sin rendir':notaTxt(x.e.prueba)})`);
-        L.push(`${car.nombre}: ${s.cred}/${s.credTot} créditos, ${s.ap} ramos aprobados${s.prom!==null?`, promedio ${notaTxt(s.prom)}`:''}.${curso.length?' En curso: '+curso.join('; ')+'.':''}${s.siguiente?` Lo que sigue: ${s.siguiente.r.cod} ${s.siguiente.r.nom}.`:''}`);
-      });
-      const ult=(U.reg||[]).slice(-10).reverse().map(x=>`${x.dia} ${x.ramo}${x.unidad!=null?' U'+(x.unidad+1):''} ${x.tipo}${x.nota!=null?' nota '+notaTxt(+x.nota):''}`);
-      if(ult.length) L.push('Actividad reciente en la U: '+ult.join(' · ')+'.');
+      if(U.estado!=='ok' && U.estado!=='demo') L.push('La U: no se pudo leer el avance ('+(U.err||U.estado)+'). No asumas que va en cero.');
+      else {
+        Object.keys(CARRERAS).forEach(cid=>{
+          const car=CARRERAS[cid], s=uCarrera(cid);
+          const curso=s.est.filter(x=>x.e.estado==='curso').map(x=>`${x.r.cod} ${x.r.nom} (${uH(x.e.horas)} de ${x.r.horas} h, examen ${x.e.examen?U_RES[x.e.examen][0]:'sin rendir'}${x.e.n?`, unidades listas ${x.e.listas}/${x.e.n}`:''})`);
+          L.push(`${car.titulo}: ${s.ap}/${s.n} ramos aprobados, ${uH(s.horas)} de ${uH(s.horasTot)} h anotadas, va en ${U_PARTE[s.parte]}.${curso.length?' En curso: '+curso.join('; ')+'.':''}${s.siguiente?` Lo que sigue: ${s.siguiente.r.cod} ${s.siguiente.r.nom}.`:''}`);
+        });
+        const ult=(U.reg||[]).slice(-10).reverse().map(x=>`${x.dia} ${x.ramo}${x.unidad!=null?' U'+(x.unidad+1):''} ${x.tipo}${x.tipo==='examen'&&U_RES[x.detalle]?' '+U_RES[x.detalle][0]:''}${x.total?` ${x.aciertos}/${x.total}`:''}${x.minutos?` ${x.minutos} min`:''}`);
+        if(ult.length) L.push('Actividad reciente en la U: '+ult.join(' · ')+'.');
+      }
     }
   }catch(e){ console.error('watariEstado U:',e); }
   try{
