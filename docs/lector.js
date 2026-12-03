@@ -38,7 +38,7 @@ async function lectorLoad(){
   const db=getDb(); if(!db){ LEC.estado='error'; LEC.err='La librería de Supabase no cargó'; return { error:LEC.err }; }
   const [l,t,s,k]=await Promise.all([
     db.from('lector_libros').select('*').order('created_at'),
-    db.from('lector_tramos').select('id,libro_id,orden,titulo,desde,hasta,origen,plano,ramo,unidad,created_at').order('orden'),
+    db.from('lector_tramos').select('id,libro_id,orden,titulo,desde,hasta,origen,plano,ramo,unidad,pdf_desde,pdf_hasta,hojas,created_at').order('orden'),
     db.from('lector_sesiones').select('*').order('created_at',{ ascending:false }).limit(500),
     db.from('lector_tarjetas').select('*').order('proxima'),
   ]);
@@ -52,7 +52,10 @@ async function lectorLoad(){
     (data||[]).forEach(x=>leidos.add(x.tramo_id));
     if(!data || data.length<1000) break;
   }
-  LEC.libros=l.data||[]; LEC.tramos=t.data||[]; LEC.sesiones=s.data||[]; LEC.tarjetas=k.data||[]; LEC.leidos=leidos; LEC.estado='ok'; return {};
+  LEC.libros=l.data||[]; LEC.tramos=t.data||[]; LEC.sesiones=s.data||[]; LEC.tarjetas=k.data||[]; LEC.leidos=leidos; LEC.estado='ok';
+  /* red de seguridad del PDF, sin esperar ni frenar el arranque: hojas de libros quitados y PDF del equipo sin libro */
+  setTimeout(()=>{ if(typeof lecPdfBarrer==='function') lecPdfBarrer(); },5000);
+  return {};
 }
 function lecPuede(){
   if(LEC.estado==='ok' || lecDemo()) return true;
@@ -121,8 +124,50 @@ async function lecStream(body, alLlegar){
 function lecClase(txt){ const m=String(txt||'').match(/^\s*\[(contexto|sentido)\]\s*\n?/); return m ? { clase:m[1], texto:txt.slice(m[0].length) } : { clase:null, texto:txt }; }
 function lecCtx(s=LEC_SES){
   const b=s.libro||{};
-  return { libro:{ titulo:b.titulo, autor:b.autor||'', traduccion:b.traduccion||'', ramo:s.tramo?.ramo||b.ramo||'', carrera:b.carrera||'', ref_sistema:b.ref_sistema||'' },
+  const out={ libro:{ titulo:b.titulo, autor:b.autor||'', traduccion:b.traduccion||'', ramo:s.tramo?.ramo||b.ramo||'', carrera:b.carrera||'', ref_sistema:b.ref_sistema||'' },
            tramo:{ titulo:s.tramo?.titulo||'', desde:s.tramo?.desde||'', hasta:s.tramo?.hasta||'', parrafos:s.parrafos?.length ? s.parrafos : null } };
+  if(b.id) out.libro.id=b.id;
+  if(s.tramo?.hojas?.length) out.tramo.hojas=s.tramo.hojas.map(h=>({ i:h.i, etq:h.etq }));   // Watari mira las hojas del PDF (las baja la función)
+  return out;
+}
+/* lo que se manda cuando lo marcado no es texto: una zona o una hoja entera del PDF */
+const lecSelTexto = g => g.zona ? `La zona que marcó en ${g.ref} (va como imagen).` : g.mini ? `Una zona que marcó en ${g.ref}.` : g.hoja ? (/^hoja/i.test(g.ref||'') ? `La ${g.ref} entera.` : `La hoja ${g.ref} entera.`) : '';
+/* lo marcado en el PDF que va a Watari: la zona (imagen) o la hoja entera por su índice (sirve aunque no traiga página impresa) */
+const lecMarcado = g => g.zona ? { zona:g.zona } : Number.isInteger(g.hoja?.i) ? { hoja:{ i:g.hoja.i } } : {};
+/* "p. 93" → "Hoja p. 93 entera"; "hoja 4" (sin página impresa) → "Hoja 4 entera" */
+const lecHojaEntera = ref => /^hoja\s/i.test(ref||'') ? `Hoja ${String(ref).replace(/^hoja\s+/i,'')} entera` : `Hoja ${ref} entera`;
+/* una referencia que es solo una página ("p. 93", "hoja 4"), sin párrafo */
+const lecSoloPagina = ref => !!lecPagDe(ref) && !/¶/.test(String(ref||''));
+/* "p. 93", "p. 93 ¶2" → "93"; "hoja 94" → "hoja 94": para ubicar una referencia en las hojas del PDF */
+function lecPagDe(ref){
+  const r=String(ref||'').trim(), m=r.match(/^p(?:[aá]g)?\.?\s*([0-9]+|[ivxlcdm]+)\b/i); if(m) return m[1].toLowerCase();
+  const h=r.match(/^hoja\s+(\d+)/i); return h ? 'hoja '+h[1] : null;
+}
+const lecPdfHay = () => typeof lecPdfRango==='function';
+/* las vistas de la lectura: Página (las hojas del PDF), Texto (los párrafos) y Papel (su libro). null: sin PDF, como siempre */
+function lecVistas(s){
+  if(!s || s.tipo==='frio' || !lecPdfHay()) return null;
+  const hojas=!!s.tramo?.hojas?.length;
+  if(!s.libro?.pdf && !hojas) return null;
+  return [hojas&&'pagina', (s.parrafos.length||hojas)&&'texto', 'papel'].filter(Boolean);
+}
+/* la vista de partida: Matemáticas y Música, Página en pantallas anchas y Papel en el teléfono; Filosofía, Texto si hay texto */
+function lecVistaInicial(s){
+  const vs=lecVistas(s); if(!vs) return s.parrafos.length?'texto':'papel';
+  if(s.libro?.vista && vs.includes(s.libro.vista)) return s.libro.vista;
+  const c=s.libro?.carrera||'', ancho=!lecAngosto();
+  if(c==='fil') return s.parrafos.length ? 'texto' : 'papel';
+  if(c==='mat' || c==='mus') return ancho && vs.includes('pagina') ? 'pagina' : ancho && s.parrafos.length ? 'texto' : 'papel';
+  return ancho && vs.includes('pagina') ? 'pagina' : s.parrafos.length ? 'texto' : 'papel';
+}
+function lecVistaDe(s){ const vs=lecVistas(s); if(!vs) return s.parrafos.length?'texto':'papel'; return vs.includes(s.vista) ? s.vista : lecVistaInicial(s); }
+function lecCambiarVista(v){
+  const s=LEC_SES; if(!s || lecVistaDe(s)===v || !lecVistas(s)?.includes(v)) return;
+  s.vista=v; LEC_SEL=null; LEC_ESCRIBE=null;
+  if(s.libro?.id){ s.libro.vista=v; lecUpd('lector_libros',s.libro.id,{ vista:v }); }
+  lecGuardarLocal(); go('lectura',{ quieto:true });
+  const a=document.getElementById('lec-texto'), view=document.getElementById('view');
+  if(a && view && a.getBoundingClientRect().top<0) a.scrollIntoView({ block:'start' });
 }
 
 /* ---------- la Biblioteca ---------- */
@@ -236,12 +281,19 @@ async function lecAgregarManual(){
 }
 async function lecLibroBorrar(id, b){
   if(b.dataset.ok!=='1'){ b.dataset.ok='1'; b.textContent='¿Seguro? Se borran sus tramos y su margen'; setTimeout(()=>{ if(b.isConnected){ b.dataset.ok=''; b.textContent='Quitar libro'; } },4000); return; }
-  if(!lecDemo()){ const { error }=await getDb().from('lector_libros').delete().eq('id',id); if(error){ showToast('No se pudo: '+error.message); return; } }
-  LEC.libros=LEC.libros.filter(x=>x.id!==id); LEC.tramos=LEC.tramos.filter(x=>x.libro_id!==id);
-  LEC.sesiones=LEC.sesiones.filter(x=>x.libro_id!==id); LEC.tarjetas=LEC.tarjetas.filter(x=>x.libro_id!==id);
-  if(LEC_REP) LEC_REP.cola=LEC_REP.cola.filter(x=>x.libro_id!==id);
-  if(lecSnapshot()?.libroId===id){ try{ localStorage.removeItem('ryu-lector-ses'); }catch(e){} }
-  lecVolver();
+  if(lecLibroBorrar._ya) return; lecLibroBorrar._ya=true;
+  try{
+    /* primero se para lo que se esté preparando de este libro, para que ninguna hoja caiga en su carpeta después */
+    if(lecPdfHay()){ b.disabled=true; b.textContent='Quitando…'; await lecPdfDetenerLibro(id); }
+    if(!lecDemo()){ const { error }=await getDb().from('lector_libros').delete().eq('id',id); if(error){ showToast('No se pudo: '+error.message); if(b.isConnected){ b.disabled=false; b.dataset.ok=''; b.textContent='Quitar libro'; } return; } }
+    const huella=lecLibro(id)?.pdf?.huella||null;
+    LEC.libros=LEC.libros.filter(x=>x.id!==id); LEC.tramos=LEC.tramos.filter(x=>x.libro_id!==id);
+    if(lecPdfHay()) lecPdfBorrarLibro(id, huella).then(ok=>{ if(!ok) showToast('El libro se quitó, pero sus hojas no se borraron del todo: se vuelve a intentar la próxima vez que abra la app'); });   // sus hojas del bucket (si falla, las barre lecPdfBarrer al cargar)
+    LEC.sesiones=LEC.sesiones.filter(x=>x.libro_id!==id); LEC.tarjetas=LEC.tarjetas.filter(x=>x.libro_id!==id);
+    if(LEC_REP) LEC_REP.cola=LEC_REP.cola.filter(x=>x.libro_id!==id);
+    if(lecSnapshot()?.libroId===id){ try{ localStorage.removeItem('ryu-lector-ses'); }catch(e){} }
+    lecVolver();
+  } finally { lecLibroBorrar._ya=false; }
 }
 
 /* ---------- un libro: sus tramos ---------- */
@@ -253,8 +305,9 @@ function lecLibroPagina(){
   return `<a class="ry-link in-volver" href="#" onclick="lecVolver();return false">← ${d?esc(d.r+' · '+(U_IDX?.[d.r]?.nom||''))+(d.u!=null?' · Unidad '+(d.u+1):''):'Biblioteca'}</a>
   ${head(esc([lecRamosDe(b).join(' · '), b.fuente==='papel'?'En papel':b.fuente==='dominio-publico'?'Texto en la app':'En PDF'].filter(Boolean).join(' · ')), esc(b.titulo), esc([b.autor,b.traduccion].filter(Boolean).join(' · '))||'—', [])}
   ${lecAviso()}
+  ${b.fuente==='digital' && lecPdfHay()?`<section class="card stack lec-pdf-card">${ryLabel('El PDF',area)}${lecPdfLibroHtml(b,false)}</section>`:''}
   ${tr.length?`<section class="card in-temario">${tr.map((t,i)=>{ const hecho=lecLeido(t.id);
-    return `<div class="in-tema lec-tramo"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${esc(t.titulo||'Tramo '+(i+1))}</b><span>${t.ramo?esc(t.ramo)+(t.unidad!=null?' · unidad '+(t.unidad+1):'')+' · ':''}${esc(lecRango(t))} · ${t.origen==='sin-texto'?'en su libro':t.origen==='foto'?'texto de sus fotos':'texto en la app'}</span></span>${hecho?ryStatus('Leído','ok'):''}<span class="lec-tr-acc"><button class="btn sm accent" onclick="lecIniciar('${t.id}','completa')">Leer</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','corta')" title="Sin recuerdo ni tutoría">Corta</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','solo')" title="Solo leer y anotar">Solo leer</button></span></div>`; }).join('')}</section>`
+    return `<div class="in-tema lec-tramo"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${esc(t.titulo||'Tramo '+(i+1))}</b><span>${t.ramo?esc(t.ramo)+(t.unidad!=null?' · unidad '+(t.unidad+1):'')+' · ':''}${esc(lecRango(t))} · ${t.origen==='sin-texto'?'en su libro':t.origen==='foto'?'texto de sus fotos':t.origen==='pdf'?'texto del PDF':'texto en la app'}</span></span>${hecho?ryStatus('Leído','ok'):''}<span class="lec-tr-acc">${lecPdfHay()?lecPdfTramoEstado(t):''}<button class="btn sm accent" onclick="lecIniciar('${t.id}','completa')">Leer</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','corta')" title="Sin recuerdo ni tutoría">Corta</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','solo')" title="Solo leer y anotar">Solo leer</button></span></div>`; }).join('')}</section>`
     :`<section class="card stack">${emptyState('Sin tramos todavía','Agregue el primero: un capítulo o un rango de páginas, de 15 a 25 minutos de lectura.')}</section>`}
   ${rySec('Agregar un tramo',[area])}
   <section class="card stack">${lecDestinoTramoHtml(d)}
@@ -278,18 +331,25 @@ async function lecTramoNuevo(){
 }
 
 /* ---------- la sesión ---------- */
-async function lecIniciar(tramoId, formato='completa', desde){
+async function lecIniciar(tramoId, formato='completa', desde, op={}){
   if(!lecPuede() || lecIniciar._ya) return;
   if(LEC_SES && LEC_SES.paso!=='fin'){ showToast('Hay una sesión abierta: termínela o sálgase primero'); go('lectura'); return; }
   if(LEC_TRANSCRIBIENDO.has(tramoId)){ showToast('Watari todavía está pasando a texto las fotos de este tramo: un momento'); return; }
   lecIniciar._ya=true;
-  try{ await lecIniciarYa(tramoId, formato, desde); } finally { lecIniciar._ya=false; }
+  try{ await lecIniciarYa(tramoId, formato, desde, op); } finally { lecIniciar._ya=false; }
 }
-async function lecIniciarYa(tramoId, formato, desde){
+async function lecIniciarYa(tramoId, formato, desde, op={}){
   if(desde===undefined) desde = currentPage==='ramo' ? lecDesdeVer() : currentPage==='libro' ? LEC_DESDE : currentPage==='lectura' ? (LEC_SES?.desde||null) : null;
   LEC_SEL=null; LEC_ESCRIBE=null;
   const tramo=LEC.tramos.find(t=>t.id===tramoId); if(!tramo) return;
   const libro=lecLibro(tramo.libro_id);
+  /* un libro con PDF y un tramo sin hojas: si el PDF está en este equipo, se confirma el rango y se preparan; si no, Papel */
+  let sinPdf=false;
+  if(libro?.pdf && !tramo.hojas?.length && !op.sinHojas && lecPdfHay()){
+    const r=await lecPdfAntesDeLeer(tramo, libro, formato, desde);
+    if(r==='capa') return;
+    sinPdf = r==='papel';
+  }
   let parrafos=tramo.parrafos||null;
   if(!parrafos && tramo.origen!=='sin-texto' && !lecDemo()){
     const { data, error }=await getDb().from('lector_tramos').select('parrafos').eq('id',tramoId).single();
@@ -303,7 +363,10 @@ async function lecIniciarYa(tramoId, formato, desde){
   LEC_SES={ id:row.id, tipo:'tramo', formato, libro, tramo, parrafos:parrafos||[], previa,
     paso: formato==='solo' ? 'lectura' : (previa && formato==='completa' ? 'recuerdo' : 'plano'),
     t0:Date.now(), msLectura:0, tLect:null, oculto:0, meFui:0, margen:[], paradasVistas:{}, plano:tramo.plano||null,
-    apuesta:'', confianza:null, resumen:'', cotejo:null, recuerdo:null, tut:{ i:0, items:[] }, tarjetas:[], foco:false, desde };
+    apuesta:'', confianza:null, resumen:'', cotejo:null, recuerdo:null, tut:{ i:0, items:[] }, tarjetas:[], foco:false, desde, vista:null };
+  /* la vista no se congela al empezar: lecVistaDe la calcula cada vez (pasa a Texto cuando llegan párrafos de fotos, y sin
+     hojas ni texto queda en Papel sola). Solo se fija cuando él la elige con el selector */
+  if(sinPdf) showToast(lecAngosto() ? 'Prepare este tramo en el Mac para que Watari vea las hojas' : 'Prepare las hojas de este tramo para que Watari las vea');
   LEC_FOTO=null;
   const miga=lecNav(desde,'lectura'); NAV_META.lectura.crumb=miga+' · '+recorte(libro.titulo,30);
   if(LEC_SES.paso==='lectura') lecEmpezarLectura(); else go('lectura');
@@ -335,7 +398,7 @@ function lecPausarReloj(){ const s=LEC_SES; if(s?.tLect){ s.msLectura+=Date.now(
 document.addEventListener('visibilitychange',()=>{
   const s=LEC_SES; if(!s) return;
   if(document.hidden){ lecGuardarLocal(); lecGuardarParcial(); }
-  if(s.paso!=='lectura' || !s.parrafos.length) return;   // en papel se lee con la pantalla apagada: el reloj sigue
+  if(s.paso!=='lectura' || lecVistaDe(s)==='papel') return;   // en papel se lee con la pantalla apagada: el reloj sigue
   if(document.hidden) lecPausarReloj(); else if(!s.tLect) s.tLect=Date.now();
 });
 window.addEventListener('pagehide',()=>{ if(LEC_SES){ lecGuardarLocal(); lecGuardarParcial(); } });
@@ -381,6 +444,7 @@ function lecLecturaPagina(){
   const cab=`<div class="lec-cab"><a class="ry-link" href="#" onclick="lecSalir();return false">← ${s.tipo==='frio'?'Biblioteca':s.desde?esc(s.desde.r):'El libro'}</a><span class="lec-cab-t">${titulo}${s.tramo?` · ${esc(s.tramo.titulo||'')} <span class="ry-muted">${esc(lecRango(s.tramo))}</span>`:''}</span></div>`;
   const vista = s.mirando ? 'lectura' : s.paso;
   if(vista==='lectura' && !s.mirando) setTimeout(lecObservarParadas,60);
+  if(vista==='lectura' && lecPdfHay()) setTimeout(lecPdfObservarHojas,30);
   return cab+barra+(({ recuerdo:lecRecuerdoHtml, plano:lecPlanoHtml, lectura:lecLecturaHtml, cierre:lecCierreHtml, cotejo:lecCotejoHtml, tutoria:lecTutoriaHtml, tarjetas:lecTarjetasHtml, fin:lecFinHtml })[vista]||lecFinHtml)();
 }
 function lecSalir(){
@@ -392,6 +456,7 @@ function lecSalir(){
   if(lecRec){ try{ lecRec.stop(); }catch(e){} }
   const libro=s.libro?.id; LEC_SES=null; LEC_SEL=null; LEC_ESCRIBE=null; lecObs?.disconnect();
   LEC_FOTO=null;
+  if(lecPdfHay()){ lecPdfSoltar(); if(LEC_PDF.capa?.tipo==='ver') lecPdfCapaCerrar(); }
   if(s.desde) lecVolverRamo(s.desde); else if(libro && s.tipo!=='frio') lecAbrirLibro(libro); else go('biblioteca');
   if(!terminada) showToast(s.desde?'Quedó guardado: la retomas desde el ramo':'Quedó guardado: la retoma desde la Biblioteca');
 }
@@ -402,7 +467,7 @@ function lecGuardarLocal(){
   const snap={ v:1, dia:inDia(), id:s.id, tipo:s.tipo, formato:s.formato, libroId:s.libro?.id||null, tramoId:s.tramo?.id||null, frioId:s.frioId||null,
     paso:s.paso, apuesta:s.apuesta, confianza:s.confianza, resumen:s.resumen, meFui:s.meFui, msLectura:s.msLectura+(s.tLect?Date.now()-s.tLect:0),
     recuerdo:s.recuerdo, cotejo:s.cotejo, tut:s.tut, tarjetas:s.tarjetas, plano:s.plano, previaId:s.previa?.id||null, paradasVistas:s.paradasVistas,
-    margen:s.margen.map(({ pensando, reintento, error, ...m })=>m), titulo:s.libro?.titulo||'', tramoTitulo:s.tramo?.titulo||'', desde:s.desde||null };
+    margen:s.margen.map(({ pensando, reintento, error, zona, ...m })=>m), titulo:s.libro?.titulo||'', tramoTitulo:s.tramo?.titulo||'', desde:s.desde||null, vista:s.vista||null };
   try{ localStorage.setItem('ryu-lector-ses', JSON.stringify(snap)); }catch(e){}
 }
 function lecSnapshot(){ try{ const x=JSON.parse(localStorage.getItem('ryu-lector-ses')||'null'); return x && x.v===1 && x.id ? x : null; }catch(e){ return null; } }
@@ -422,7 +487,7 @@ async function lecRetomar(){
   LEC_SEL=null; LEC_ESCRIBE=null;
   LEC_SES={ id:x.id, tipo:x.tipo, formato:x.formato, libro, tramo, parrafos, pauta, frioId:x.frioId, previa:LEC.sesiones.find(z=>z.id===x.previaId)||null,
     paso:x.paso, t0:Date.now(), msLectura:x.msLectura||0, tLect:null, meFui:x.meFui||0, margen:x.margen||[], paradasVistas:x.paradasVistas||{}, plano:x.plano||tramo?.plano||null,
-    apuesta:x.apuesta||'', confianza:x.confianza||null, resumen:x.resumen||'', cotejo:x.cotejo||null, recuerdo:x.recuerdo||null, tut:x.tut||{ i:0, items:[] }, tarjetas:x.tarjetas||[], foco:false, desde:x.desde||null };
+    apuesta:x.apuesta||'', confianza:x.confianza||null, resumen:x.resumen||'', cotejo:x.cotejo||null, recuerdo:x.recuerdo||null, tut:x.tut||{ i:0, items:[] }, tarjetas:x.tarjetas||[], foco:false, desde:x.desde||null, vista:x.vista||null };   // la que él eligió, o null
   lecUid=Math.max(lecUid, ...LEC_SES.margen.map(m=>parseInt(String(m.uid||'').slice(1))||0));
   const miga=lecNav(LEC_SES.desde,'lectura'); NAV_META.lectura.crumb=miga+' · '+recorte(libro.titulo,30);
   if(LEC_SES.paso==='lectura') lecEmpezarLectura(); else go('lectura');
@@ -454,22 +519,30 @@ function lecPlanoHtml(){
   </section>`;
 }
 function lecLecturaHtml(){
-  const s=LEC_SES, frio=s.tipo==='frio', p=s.plano;
-  const texto = s.parrafos.length
+  const s=LEC_SES, frio=s.tipo==='frio', p=s.plano, vista=lecVistaDe(s), vistas=lecVistas(s);
+  const pdfSinHojas = !!s.libro?.pdf && !s.tramo?.hojas?.length;
+  const nomVista={ pagina:'Página', texto:'Texto', papel:'Papel' };
+  const selector = vistas && vistas.length>1 ? `<div class="lec-vistas" role="group" aria-label="Cómo leer">${vistas.map(v=>`<button type="button" class="${v===vista?'on':''}" aria-pressed="${v===vista}" onclick="lecCambiarVista('${v}')">${nomVista[v]}</button>`).join('')}</div>` : '';
+  const texto = vista==='pagina' ? lecPdfPaginaHtml(s)
+    : vista==='texto' && !s.parrafos.length && lecPdfHay() ? lecPdfTextoHtml(s)
+    : vista==='texto' && s.parrafos.length
     ? s.parrafos.map(x=>`<p class="lec-p${x.acot?' acot':''}" data-ref="${esc(x.ref)}"><a class="lec-ref" href="#" data-ref="${esc(x.ref)}" onclick="lecSelParrafo(this.dataset.ref);return false" title="Seleccionar el párrafo">${esc(x.ref)}</a>${esc(x.texto)}</p>${frio?'':`<div class="lec-inline" data-ref="${esc(x.ref)}">${lecGlosasDe(x.ref)}</div>`}`).join('')
-    : `<div class="lec-papel"><span class="k">En su libro</span><div class="lec-papel-r">${esc(lecRango(s.tramo)||s.tramo?.titulo||'')}</div><p class="ry-small ry-soft">Lea en papel. Cuando algo le haga ruido, escríbalo abajo y pídale a Watari; o agregue fotos de las páginas para tener el texto aquí.</p>
-       ${lecBotonFotos()}
+    : `<div class="lec-papel"><span class="k">En su libro</span><div class="lec-papel-r">${esc(lecRango(s.tramo)||s.tramo?.titulo||'')}</div>${s.tramo?.hojas?.length?`<p class="ry-small ry-soft">Lea en papel. Cuando algo le haga ruido, toque su página abajo y marque la zona, o escríbalo y pídale a Watari.</p>${lecPdfTiraHtml(s)}`:`<p class="ry-small ry-soft">Lea en papel. Cuando algo le haga ruido, escríbalo abajo y pídale a Watari; o agregue fotos de las páginas para tener el texto aquí.</p>
+       ${pdfSinHojas?`<div class="lec-pdf-falta"><span class="ry-small">${lecAngosto()?'Prepare este tramo en el Mac para que Watari vea las hojas.':'Prepare las hojas de este tramo para que Watari las vea.'}</span>${lecAngosto()?'':`<button class="btn sm" onclick="lecPdfConfirmar('${s.tramo.id}')">Preparar las hojas</button>`}</div>`:''}
+       ${s.parrafos.length?'':lecBotonFotos()}`}
        <div class="lec-pregunta-libre"><textarea id="lec-libre" class="form-input form-textarea" rows="2" placeholder="Copie la frase o escriba su duda, con su página"></textarea><div class="ry-row" style="gap:6px"><button class="btn sm" onclick="lecLibre('explicar')">Explicar</button><button class="btn sm ghost" onclick="lecLibre('comentario')">Comentar</button></div></div>
        <div id="lec-glosas-papel" class="lec-inline">${lecGlosasPapel()}</div></div>`;
   const mapa = frio ? '' : `<aside class="lec-mapa">
       ${p?.pregunta?`<div class="lec-preg sm"><span class="k">Pregunta</span><p>${esc(p.pregunta)}</p>${s.apuesta?`<span class="ry-small ry-muted">Su apuesta: ${esc(s.apuesta)}</span>`:''}</div>`:''}
       ${(p?.contexto||[]).length?`<div class="lec-ctx sm">${p.contexto.map(c=>`<div><b>${esc(c.termino)}</b></div>`).join('')}</div>`:''}
-      ${s.parrafos.length?`<div class="lec-refs">${s.parrafos.map(x=>`<a href="#" data-ref="${esc(x.ref)}" onclick="lecIr(this.dataset.ref);return false">${esc(x.ref)}</a>`).join('')}</div>`:''}
+      ${vista==='texto' && s.parrafos.length?`<div class="lec-refs">${s.parrafos.map(x=>`<a href="#" data-ref="${esc(x.ref)}" onclick="lecIr(this.dataset.ref);return false">${esc(x.ref)}</a>`).join('')}</div>`
+        :vista!=='texto' && s.tramo?.hojas?.length?`<div class="lec-refs">${s.tramo.hojas.map(h=>{ const r=h.etq?'p. '+h.etq:'hoja '+(h.i+1); return `<a href="#" data-ref="${esc(r)}" onclick="lecIr(this.dataset.ref);return false">${esc(r)}</a>`; }).join('')}</div>`:''}
     </aside>`;
   return `<div class="lec-mesa${s.foco?' foco':''}${frio?' frio':''}">
     ${mapa}
-    <article class="lec-texto" id="lec-texto">${texto}
-      ${s.parrafos.length && s.tramo?.origen==='foto' && !s.mirando ? `<div class="lec-mas">${lecBotonFotos('Agregar las páginas que siguen')}</div>` : ''}
+    <article class="lec-texto${vista==='pagina'?' pagina':''}" id="lec-texto">${selector}${texto}
+      ${vista==='texto' && s.parrafos.length && s.tramo?.origen==='foto' && !s.mirando ? `<div class="lec-mas">${lecBotonFotos('Agregar las páginas que siguen')}</div>` : ''}
+      ${vista==='texto' && s.parrafos.length && s.tramo?.hojas?.length && !s.mirando && lecPdfHay() ? lecPdfTextoHtml(s) : ''}
       <div class="lec-barra" id="lec-barra">${lecBarraHtml()}</div>
     </article>
     ${frio?'':`<aside class="lec-margen" id="lec-margen">${lecMargenHtml()}</aside>`}
@@ -478,23 +551,29 @@ function lecLecturaHtml(){
 function lecBarraHtml(){
   const s=LEC_SES, frio=s.tipo==='frio';
   if(s.mirando) return `<span class="ry-small ry-muted lec-reloj">Mirando ${esc(s.mirando)}, sin volver a la lectura.</span><button class="btn sm accent" onclick="lecDejarDeMirar()">Volver al ${s.paso==='cotejo'?'cotejo':'paso donde iba'}</button>`;
-  if(LEC_ESCRIBE) return `<span class="lec-sel">${LEC_ESCRIBE.tipo==='chispa'?'Chispa':'Comentario'} sobre «${esc(recorte(LEC_ESCRIBE.sel.cita,50))}»</span>
+  if(LEC_ESCRIBE) return `<span class="lec-sel">${LEC_ESCRIBE.tipo==='chispa'?'Chispa':'Comentario'} sobre ${LEC_ESCRIBE.sel.cita?`«${esc(recorte(LEC_ESCRIBE.sel.cita,50))}»`:(LEC_ESCRIBE.sel.zona?'la zona de ':'')+esc(LEC_ESCRIBE.sel.ref||'')}</span>
     <input id="lec-escribe" class="form-input lec-escribe" placeholder="${LEC_ESCRIBE.tipo==='chispa'?'La idea que le voló la cabeza':'Lo que piensa, en una o dos frases'}" onkeydown="if(event.key==='Enter'){event.preventDefault();lecEscribeGuardar();}">
     <button class="btn sm accent" onclick="lecEscribeGuardar()">Guardar</button><button class="btn sm ghost" onclick="LEC_ESCRIBE=null;lecBarra()" aria-label="Cancelar">✕</button>`;
+  if(LEC_SEL && !frio && (LEC_SEL.zona || LEC_SEL.hoja)) return `<span class="lec-sel">${LEC_SEL.mini?`<img class="lec-sel-mini" src="${esc(LEC_SEL.mini)}" alt="">`:''}${LEC_SEL.zona?'Zona de '+esc(LEC_SEL.ref):esc(lecHojaEntera(LEC_SEL.ref))}</span>
+    <button class="btn sm accent" onclick="lecAccion('explicar')">Explicar</button><button class="btn sm" onclick="lecAccion('comentario')">Comentar</button>${LEC_SEL.hoja?`<button class="btn sm" onclick="lecAccion('chispa')">Chispa</button>`:''}<button class="btn sm" onclick="lecAccion('tarjeta')">Tarjeta</button><button class="btn sm ghost" onclick="LEC_SEL=null;lecBarra()" aria-label="Quitar la selección">✕</button>`;
   if(LEC_SEL && !frio) return `<span class="lec-sel">«${esc(recorte(LEC_SEL.cita,70))}» <span class="ry-muted">${esc(LEC_SEL.ref||'')}</span></span>
     <button class="btn sm accent" onclick="lecAccion('explicar')">Explicar</button><button class="btn sm" onclick="lecAccion('comentario')">Comentar</button><button class="btn sm" onclick="lecAccion('chispa')">Chispa</button><button class="btn sm" onclick="lecAccion('tarjeta')">Tarjeta</button><button class="btn sm ghost" onclick="LEC_SEL=null;lecBarra()" aria-label="Quitar la selección">✕</button>`;
-  return `<span class="ry-small ry-muted lec-reloj">${frio?'Sin ayuda: lea como leería solo.':s.parrafos.length?'Seleccione una frase, o toque el número de un párrafo.':'Lea en su libro. Al terminar el tramo, ciérrelo.'}</span>
+  const v=lecVistaDe(s);
+  return `<span class="ry-small ry-muted lec-reloj">${frio?'Sin ayuda: lea como leería solo.':v==='pagina'?'Toque el número de una hoja, o marque una zona.':v==='texto' && s.parrafos.length?'Seleccione una frase, o toque el número de un párrafo.':v==='texto'?'Watari puede pasar las hojas a texto.':'Lea en su libro. Al terminar el tramo, ciérrelo.'}</span>
     <button class="btn sm ghost" onclick="lecMeFui()" title="Si leyó sin leer. No castiga: sirve para ajustar el ritmo">Me fui</button>
     ${frio?'':`<button class="btn sm ghost" onclick="LEC_SES.foco=!LEC_SES.foco;document.querySelector('.lec-mesa')?.classList.toggle('foco',LEC_SES.foco)">Foco</button>`}
     <button class="btn sm accent" onclick="lecPaso('cierre')">Terminé el tramo</button>`;
 }
-function lecBarra(){ const b=document.getElementById('lec-barra'); if(b){ b.innerHTML=lecBarraHtml(); if(LEC_ESCRIBE) setTimeout(()=>document.getElementById('lec-escribe')?.focus(),30); } }
+function lecBarra(){
+  const b=document.getElementById('lec-barra'); if(b){ b.innerHTML=lecBarraHtml(); if(LEC_ESCRIBE) setTimeout(()=>document.getElementById('lec-escribe')?.focus(),30); }
+  if(!LEC_SEL?.zona) document.querySelectorAll('#lec-texto .lec-zona').forEach(x=>x.remove());   // sin zona elegida, no queda el rectángulo
+}
 function lecEscribeGuardar(){
   const e=LEC_ESCRIBE, v=(document.getElementById('lec-escribe')?.value||'').trim(); if(!e) return;
   if(!v){ showToast('Escriba algo, o cancele'); return; }
   LEC_ESCRIBE=null; lecBarra();
   if(e.tipo==='chispa'){ lecChispa(e.sel, v); return; }
-  const g=lecMargenAgregar({ tipo:'comentario', ref:e.sel.ref, cita:e.sel.cita, texto:v, turnos:[{ rol:'yo', texto:v }] }); lecComentar(g);
+  const g=lecMargenAgregar({ tipo:'comentario', ref:e.sel.ref, cita:e.sel.cita, texto:v, turnos:[{ rol:'yo', texto:v }], ...(e.sel.zona?{ zona:e.sel.zona }:{}), ...(e.sel.mini?{ mini:e.sel.mini }:{}), ...(e.sel.hoja?{ hoja:e.sel.hoja }:{}) }); lecComentar(g);
 }
 
 /* seleccionar: el texto exacto y su párrafo */
@@ -517,11 +596,19 @@ function lecSelParrafo(ref){
   setTimeout(()=>document.querySelector(`.lec-p.sel`)?.classList.remove('sel'),900);
 }
 function lecIr(ref){
-  const el=document.querySelector(`.lec-p[data-ref="${CSS.escape(ref)}"]`); if(!el) return;
+  let el=document.querySelector(`#lec-texto .lec-p[data-ref="${CSS.escape(ref||'')}"]`);
+  if(!el){   // por página: la hoja, o el primer párrafo de esa página; en Papel se abre la hoja
+    const k=lecPagDe(ref);
+    if(k){
+      el=[...document.querySelectorAll('#lec-texto .lec-hoja[data-ref]')].find(h=>lecPagDe(h.dataset.ref)===k) || [...document.querySelectorAll('#lec-texto .lec-p[data-ref]')].find(p=>lecPagDe(p.dataset.ref)===k);
+      if(!el && LEC_SES && lecVistaDe(LEC_SES)==='papel' && lecPdfHay() && lecPdfVerRef(ref)) return;
+    }
+  }
+  if(!el) return;
   el.scrollIntoView({ behavior:'smooth', block:'center' }); el.classList.add('sel'); setTimeout(()=>el.classList.remove('sel'),1400);
 }
 function lecRefVisible(){
-  const ps=[...document.querySelectorAll('.lec-p')]; const mitad=window.innerHeight*0.35;
+  const ps=[...document.querySelectorAll('#lec-texto .lec-p, #lec-texto .lec-hoja[data-ref]')]; const mitad=window.innerHeight*0.35;
   let ult=ps[0]; for(const p of ps){ if(p.getBoundingClientRect().top<=mitad) ult=p; else break; }
   return ult?.dataset.ref||null;
 }
@@ -535,7 +622,17 @@ async function lecMeFui(){
 /* el margen: lo suyo y lo de Watari */
 const lecAngosto = () => window.matchMedia('(max-width:820px)').matches;
 /* en el teléfono las glosas van bajo su párrafo; en pantallas anchas, en la columna del margen (nunca en los dos: así no hay campos repetidos) */
-function lecGlosasDe(ref){ if(!lecAngosto()) return ''; return (LEC_SES?.margen||[]).filter(m=>m.ref===ref && m.tipo!=='me-fui').map(lecGlosaHtml).join(''); }
+/* las glosas que van bajo un párrafo o una hoja. Entre vistas se conservan por página: en Página, bajo su hoja van
+   también las de sus párrafos; en Texto, bajo el primer párrafo de una página van también las de la hoja entera */
+function lecGlosaVa(ref, m){
+  if(m.ref===ref) return true;
+  const s=LEC_SES, k=lecPagDe(ref); if(!s || !k || lecPagDe(m.ref)!==k) return false;
+  if(typeof lecVistaDe==='function' && lecVistaDe(s)==='pagina') return lecSoloPagina(ref);
+  return lecSoloPagina(m.ref) && s.parrafos.find(p=>lecPagDe(p.ref)===k)?.ref===ref;
+}
+/* en el visor de una hoja: todas las glosas de esa página, en cualquier equipo (el visor tapa el margen) */
+function lecGlosasVer(ref){ const k=lecPagDe(ref); return (LEC_SES?.margen||[]).filter(m=>m.tipo!=='me-fui' && (m.ref===ref || (k && lecPagDe(m.ref)===k))).map(lecGlosaHtml).join(''); }
+function lecGlosasDe(ref){ if(!lecAngosto()) return ''; return (LEC_SES?.margen||[]).filter(m=>m.tipo!=='me-fui' && lecGlosaVa(ref,m)).map(lecGlosaHtml).join(''); }
 function lecGlosasPapel(){ if(!lecAngosto()) return ''; return (LEC_SES?.margen||[]).filter(m=>m.tipo!=='me-fui').map(lecGlosaHtml).join(''); }
 function lecMargenHtml(){
   const s=LEC_SES, m=lecAngosto() ? [] : s.margen.filter(x=>x.tipo!=='me-fui');
@@ -548,6 +645,7 @@ function lecGlosaHtml(m){
   return `<div class="lec-glosa ${m.tipo}" data-id="${m.uid}">
     <div class="lec-glosa-h"><a href="#" class="lec-glosa-ref" data-ref="${esc(m.ref||'')}" onclick="lecIr(this.dataset.ref);return false">${esc(m.ref||'')}</a><span>${tit}</span></div>
     ${m.cita?`<div class="lec-cita">«${esc(recorte(m.cita,160))}»</div>`:''}
+    ${m.mini?`<img class="lec-glosa-mini" src="${esc(m.mini)}" alt="Zona marcada en ${esc(m.ref||'')}">`:m.hoja?`<div class="lec-cita">La hoja entera</div>`:''}
     ${turnos}${m.pensando?`<div class="lec-turno watari"><span class="anc-quien">${RY_LED}Watari</span><p>…</p></div>`:''}
     ${m.tipo==='parada' && !m.respondida?`<div class="lec-glosa-f"><input class="form-input" placeholder="Una frase (opcional)" onkeydown="if(event.key==='Enter'){event.preventDefault();lecParadaResponder('${m.uid}',this);}"><button class="btn sm" onclick="lecParadaResponder('${m.uid}',this)">Anotar</button></div>`:''}
     ${abierto && !m.pensando?`<div class="lec-glosa-f"><input class="form-input" placeholder="Su respuesta" onkeydown="if(event.key==='Enter'){event.preventDefault();lecResponder('${m.uid}',this);}"><div class="ry-row" style="gap:6px"><button class="btn sm" onclick="lecResponder('${m.uid}',this)">Responder</button>${(m.nivel||0)<2?`<button class="btn sm ghost" onclick="lecPista('${m.uid}')">Otra pista</button>`:''}<button class="btn sm ghost" onclick="lecDirecto('${m.uid}')">Dígamelo directo</button></div></div>`:''}
@@ -558,14 +656,15 @@ function lecGlosaHtml(m){
 function lecPintarMargen(m){
   const s=LEC_SES; if(!s) return;
   if(m){
-    const viejo=document.querySelector(`.lec-glosa[data-id="${m.uid}"]`);
-    if(viejo){ const tmp=document.createElement('div'); tmp.innerHTML=lecGlosaHtml(m); viejo.replaceWith(tmp.firstElementChild); return; }
+    const viejos=document.querySelectorAll(`.lec-glosa[data-id="${m.uid}"]`);   // puede estar en la lista y en el visor de la hoja
+    if(viejos.length){ viejos.forEach(v=>{ const tmp=document.createElement('div'); tmp.innerHTML=lecGlosaHtml(m); v.replaceWith(tmp.firstElementChild); }); return; }
   }
   const papel=document.getElementById('lec-glosas-papel'); if(papel) papel.innerHTML=lecGlosasPapel();
   const mg=document.getElementById('lec-margen');
   if(mg){ mg.innerHTML=lecMargenHtml(); if(m){ const el=mg.querySelector(`.lec-glosa[data-id="${m.uid}"]`); if(el) mg.scrollTop=el.offsetTop-8; } }
-  const refs=m ? [m.ref] : [...new Set(s.margen.map(x=>x.ref))];
-  refs.forEach(ref=>{ const el=document.querySelector(`.lec-inline[data-ref="${CSS.escape(ref||'')}"]`); if(el) el.innerHTML=lecGlosasDe(ref); });
+  document.querySelectorAll('.lec-inline[data-ref]').forEach(el=>{ const ref=el.dataset.ref;
+    if(el.dataset.ver){ if(!m || lecPagDe(m.ref)===lecPagDe(ref)) el.innerHTML=lecGlosasVer(ref); return; }
+    if(!m || lecGlosaVa(ref,m)) el.innerHTML=lecGlosasDe(ref); });
 }
 window.matchMedia('(max-width:820px)').addEventListener?.('change',()=>{ if(currentPage==='lectura' && LEC_SES?.paso==='lectura') lecPintarMargen(); });
 let lecUid=0;
@@ -585,9 +684,11 @@ function lecMargenGuardar(g){
 async function lecAccion(tipo){
   const s=LEC_SES, sel=LEC_SEL; if(!sel) return;
   LEC_SEL=null; lecBarra(); window.getSelection()?.removeAllRanges();
-  if(tipo==='explicar'){ const g=lecMargenAgregar({ tipo:'explicar', ref:sel.ref, cita:sel.cita, nivel:0 }); lecExplicar(g); return; }
+  if(typeof LEC_PDF!=='undefined' && LEC_PDF.capa?.tipo==='ver') lecPdfVerPie();   // en el visor de la hoja, el pie vuelve a "Marcar" 
+  const extra={ ...(sel.zona?{ zona:sel.zona }:{}), ...(sel.mini?{ mini:sel.mini }:{}), ...(sel.hoja?{ hoja:sel.hoja }:{}) };
+  if(tipo==='explicar'){ const g=lecMargenAgregar({ tipo:'explicar', ref:sel.ref, cita:sel.cita, nivel:0, ...extra }); lecExplicar(g); return; }
   if(tipo==='comentario' || tipo==='chispa'){ LEC_ESCRIBE={ tipo, sel }; lecBarra(); return; }
-  if(tipo==='tarjeta'){ s.tarjetas.push({ ref:sel.ref, frente:'', dorso:sel.cita.slice(0,300) }); showToast('Tarjeta guardada para el cierre: ahí escribe la pregunta'); return; }
+  if(tipo==='tarjeta'){ s.tarjetas.push({ ref:sel.ref, frente:'', dorso:sel.cita.slice(0,300) }); showToast(sel.cita?'Tarjeta guardada para el cierre: ahí escribe la pregunta':`Tarjeta de ${sel.ref} guardada para el cierre: ahí escribe la pregunta y la respuesta`); return; }
 }
 async function lecLibre(tipo){
   const t=(document.getElementById('lec-libre')?.value||'').trim(); if(!t){ showToast('Escriba la frase o la duda'); return; }
@@ -600,7 +701,7 @@ async function lecExplicar(g, intento){
   const historia=previos.map(t=>({ rol:t.rol==='watari'?'assistant':'user', texto:t.texto }));
   const turno={ rol:'watari', texto:'' }; let empezado=false, r;
   try{
-    r=await lecStream({ modo:'explicar', ...lecCtx(s), ref:g.ref, seleccion:g.cita, nivel:g.nivel||0, directo:!!g.directo, intento:intento||'', historia },
+    r=await lecStream({ modo:'explicar', ...lecCtx(s), ref:g.ref, seleccion:g.cita||((g.zona||g.hoja)?'':lecSelTexto(g)), nivel:g.nivel||0, directo:!!g.directo, intento:intento||'', historia, ...lecMarcado(g) },
       txt=>{ const c=lecClase(txt); if(!c.texto.trim()) return; if(!empezado){ empezado=true; g.pensando=false; g.turnos.push(turno); } if(c.clase) g.clase=g.clase||c.clase; turno.clase=c.clase||turno.clase; turno.texto=c.texto; lecPintarMargen(g); });
   }catch(e){ r={ error:'Se cortó la conexión con Watari' }; }
   finally{ g.pensando=false; }
@@ -619,7 +720,7 @@ function lecReintentar(uid){ const g=lecBuscar(uid); if(g?.reintento){ g.error=n
 async function lecComentar(g){
   const s=LEC_SES; g.pensando=true; g.error=null; lecPintarMargen(g);
   let data, error;
-  try{ ({ data, error }=await lecLlamar({ modo:'comentar', ...lecCtx(s), ref:g.ref, seleccion:g.cita||'', comentario:g.texto })); }
+  try{ ({ data, error }=await lecLlamar({ modo:'comentar', ...lecCtx(s), ref:g.ref, seleccion:g.cita||'', comentario:g.texto, ...lecMarcado(g) })); }
   catch(e){ error='Se cortó la conexión con Watari'; }
   finally{ g.pensando=false; }
   if(LEC_SES!==s) return;
@@ -642,15 +743,27 @@ async function lecChispa(sel, texto){
 /* paradas: preguntas cortas al pasar por ciertos párrafos, al margen, sin interrumpir */
 let lecObs=null;
 function lecObservarParadas(){
-  lecObs?.disconnect(); const s=LEC_SES; const pars=(s.plano?.paradas||[]); if(!pars.length || !('IntersectionObserver' in window)) return;
+  lecObs?.disconnect(); const s=LEC_SES; if(!s) return;   // se salió de la sesión antes de que corriera
+  const pars=(s.plano?.paradas||[]); if(!pars.length || !('IntersectionObserver' in window)) return;
   setTimeout(()=>{
+    if(LEC_SES!==s) return;
     lecObs=new IntersectionObserver(es=>es.forEach(e=>{
-      if(!e.isIntersecting) return; const ref=e.target.dataset.ref; const p=pars.find(x=>x.ref===ref);
-      if(!p || s.paradasVistas[ref] || LEC_SES!==s || s.paso!=='lectura') return;
-      s.paradasVistas[ref]=true; lecMargenAgregar({ tipo:'parada', ref, turnos:[{ rol:'watari', texto:p.pregunta }] });
+      if(!e.isIntersecting || LEC_SES!==s || s.paso!=='lectura') return;
+      const ref=e.target.dataset.ref;
+      if(e.target.classList.contains('lec-hoja')){ const k=lecPagDe(ref); pars.filter(x=>lecPagDe(x.ref)===k).forEach(p=>lecParadaVer(s,p,ref)); return; }   // en Página, las paradas van por hoja
+      const p=pars.find(x=>x.ref===ref); if(p) lecParadaVer(s,p,ref);
+      if(primeros.has(ref)){ const k=lecPagDe(ref); pars.filter(x=>lecSoloPagina(x.ref) && lecPagDe(x.ref)===k).forEach(x=>lecParadaVer(s,x,ref)); }   // en Texto, una parada de página va en su primer párrafo
     }),{ rootMargin:'0px 0px -55% 0px' });
-    document.querySelectorAll('.lec-p').forEach(p=>{ if(pars.some(x=>x.ref===p.dataset.ref)) lecObs.observe(p); });
+    const primeros=new Set(), vistas=new Set();
+    document.querySelectorAll('#lec-texto .lec-p').forEach(p=>{ const k=lecPagDe(p.dataset.ref); if(k && !vistas.has(k)){ vistas.add(k); if(pars.some(x=>lecSoloPagina(x.ref) && lecPagDe(x.ref)===k)) primeros.add(p.dataset.ref); } });
+    document.querySelectorAll('#lec-texto .lec-p').forEach(p=>{ if(pars.some(x=>x.ref===p.dataset.ref) || primeros.has(p.dataset.ref)) lecObs.observe(p); });
+    document.querySelectorAll('#lec-texto .lec-hoja[data-ref]').forEach(h=>{ const k=lecPagDe(h.dataset.ref); if(k && pars.some(x=>lecPagDe(x.ref)===k)) lecObs.observe(h); });
   },400);
+}
+/* una parada aparece al margen una sola vez; glosa: la referencia donde se muestra (el párrafo o la hoja) */
+function lecParadaVer(s, p, glosa){
+  if(!s || s.paradasVistas[p.ref]) return;
+  s.paradasVistas[p.ref]=true; lecMargenAgregar({ tipo:'parada', ref:glosa||p.ref, turnos:[{ rol:'watari', texto:p.pregunta }] });
 }
 function lecParadaResponder(uid, b){ const g=lecBuscar(uid), v=(lecInputDe(b)?.value||'').trim(); if(!g) return; g.respondida=true; if(v){ g.turnos.push({ rol:'yo', texto:v }); g.texto=v; } lecPintarMargen(g); lecMargenGuardar(g); }
 
@@ -773,7 +886,7 @@ function lecFinHtml(){
     <div class="ry-minis">${ryMini('Leyendo',(s.minL??lecMinLectura())+' min')}${ryMini('Sesión',(s.minT??0)+' min')}${ryMini('Me fui',String(s.meFui))}${ryMini('Margen',String(s.margen.filter(m=>m.tipo!=='me-fui').length))}</div>
     <p class="ry-small ry-soft" style="margin:0">${rc&&s.minGuardados?`Los minutos quedaron en ${esc(rc)}${s.tramo?.unidad!=null?', unidad '+(s.tramo.unidad+1):''}. `:''}${s.unidadLeida!=null?'La unidad quedó leída. ':''}Sus tarjetas vuelven a partir de mañana.</p>
     ${d ? `<div class="ry-row" style="gap:8px">${lecSigueListo(sig)?`${s._siguiendo?`<span class="ry-small">${RY_LED}Abriendo lo que sigue…</span>`:LEC_FOTO?._transcribiendo?`<button class="btn accent" disabled>Seguir: esperando las fotos</button>`:`<button class="btn accent" onclick="lecSeguir()">Seguir: ${esc(lecSigueTitulo(sig))}</button>`}${sig.libro.fuente==='dominio-publico'||s._siguiendo?'':LEC_FOTO?._transcribiendo?`<span class="ry-small">${RY_LED}Watari está pasando ${LEC_FOTO._transcribiendo} ${LEC_FOTO._transcribiendo===1?'página':'páginas'} a texto…</span>`:`<label class="btn"><input type="file" accept="image/*" multiple hidden onchange="lecFotosSiguiente(this.files);this.value=''">Fotografiar lo que sigue</label>`}`:''}<button class="btn" onclick="lecSalir()">Volver al ramo</button></div>`
-      : `<div class="ry-row" style="gap:8px">${s.libro?`<button class="btn accent" onclick="lecSalir()">Volver al libro</button>`:''}<button class="btn" onclick="LEC_SES=null;go('biblioteca')">Biblioteca</button></div>`}
+      : `<div class="ry-row" style="gap:8px">${s.libro?`<button class="btn accent" onclick="lecSalir()">Volver al libro</button>`:''}<button class="btn" onclick="if(lecPdfHay())lecPdfSoltar();LEC_SES=null;go('biblioteca')">Biblioteca</button></div>`}
   </section>`;
 }
 
@@ -831,6 +944,7 @@ async function lecFotosYa(s, lista, ult, pintar){
   if(todos.length>200 || largo>150000){ showToast('El tramo quedaría demasiado largo para Watari: haga un tramo nuevo para estas páginas'); return; }
   if(!await lecUpd('lector_tramos',s.tramo.id,{ parrafos:todos, origen:'foto' })){ showToast('El texto de las fotos no se guardó: intente de nuevo'); return; }
   s.parrafos=todos; s.tramo.origen='foto'; if(dest && lecDemo()) s.tramo.parrafos=todos;
+  if(!dest && lecVistaDe(s)==='papel' && lecVistas(s)?.includes('texto')) s.vista='texto';   // pidió el texto: que se vea (aunque el libro recuerde Papel)
   const dudas=(data.dudas||[]).length;
   showToast(`${nuevos.length} párrafos ${dest?'listos para la próxima lectura':'en pantalla'}${dudas?` · ${dudas} palabras dudosas marcadas`:''}. Las fotos no se guardaron.`);
 }
@@ -1188,10 +1302,10 @@ function lecRamoHtml(cid, cod){
   let lista='';
   if(r.uni?.length){
     const leidas=r.uni.filter((_,i)=>uUnidad(cid,cod,i).lectura).length;
-    lista=`<details class="u-det lec-ramo-tr"><summary><span>Las ${r.uni.length} unidades · ${leidas} ${leidas===1?'leída':'leídas'}</span><i aria-hidden="true">+</i></summary><div class="lec-ramo-lista">${r.uni.map((un,i)=>`<div class="lec-ramo-fila"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${un.t}</b><span>${un.lect}</span></span><span class="acc">${uUnidad(cid,cod,i).lectura?ryStatus('Leída','ok'):''}${abierta?'':`<button class="btn sm ghost" onclick="lecLeerUnidad('${cod}',${i})">Leer</button>`}</span></div>`).join('')}</div></details>`;
+    lista=`<details class="u-det lec-ramo-tr"><summary><span>Las ${r.uni.length} unidades · ${leidas} ${leidas===1?'leída':'leídas'}</span><i aria-hidden="true">+</i></summary><div class="lec-ramo-lista">${r.uni.map((un,i)=>`<div class="lec-ramo-fila"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${un.t}</b><span>${un.lect}</span></span><span class="acc">${uUnidad(cid,cod,i).lectura?ryStatus('Leída','ok'):''}${lecPdfHay()?lecPdfUnidadEstado(cod,i):''}${abierta?'':`<button class="btn sm ghost" onclick="lecLeerUnidad('${cod}',${i})">Leer</button>`}</span></div>`).join('')}</div></details>`;
   } else if(libro && s.todos.length){
     const hechos=s.todos.filter(t=>lecLeido(t.id)).length;
-    lista=`<details class="u-det lec-ramo-tr"${s.tramo?'':' open'}><summary><span>${s.todos.length===1?'El tramo':`Los ${s.todos.length} tramos`} · ${hechos} ${hechos===1?'leído':'leídos'}</span><i aria-hidden="true">+</i></summary><div class="lec-ramo-lista">${s.todos.map((t,i)=>`<div class="lec-ramo-fila"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${esc(t.titulo||'Tramo '+(i+1))}</b><span>${esc(lecRango(t))}${lecRango(t)?' · ':''}${t.origen==='sin-texto'?'en tu libro':t.origen==='foto'?'texto de tus fotos':'texto en la app'}</span></span><span class="acc">${lecLeido(t.id)?ryStatus('Leído','ok'):''}${abierta?'':`<button class="btn sm ghost" onclick="lecIniciar('${t.id}','completa')">Leer</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','solo')">Solo leer</button>`}</span></div>`).join('')}</div><div style="padding-top:10px">${formTramo}</div></details>`;
+    lista=`<details class="u-det lec-ramo-tr"${s.tramo?'':' open'}><summary><span>${s.todos.length===1?'El tramo':`Los ${s.todos.length} tramos`} · ${hechos} ${hechos===1?'leído':'leídos'}</span><i aria-hidden="true">+</i></summary><div class="lec-ramo-lista">${s.todos.map((t,i)=>`<div class="lec-ramo-fila"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"><b>${esc(t.titulo||'Tramo '+(i+1))}</b><span>${esc(lecRango(t))}${lecRango(t)?' · ':''}${t.origen==='sin-texto'?'en tu libro':t.origen==='foto'?'texto de tus fotos':t.origen==='pdf'?'texto del PDF':'texto en la app'}</span></span><span class="acc">${lecLeido(t.id)?ryStatus('Leído','ok'):''}${lecPdfHay()?lecPdfTramoEstado(t):''}${abierta?'':`<button class="btn sm ghost" onclick="lecIniciar('${t.id}','completa')">Leer</button><button class="btn sm ghost" onclick="lecIniciar('${t.id}','solo')">Solo leer</button>`}</span></div>`).join('')}</div><div style="padding-top:10px">${formTramo}</div></details>`;
   }
   return `${LEC_REP && LEC_REP.pagina==='ramo' && LEC_REP.libro===libro?.id ? lecRepasoHtml() : ''}
   <section class="card featured lec-ramo">
@@ -1204,7 +1318,7 @@ function lecRamoHtml(cid, cod){
         ${puente?`<span class="ry-small ry-muted">Viene en la app (dominio público). No es la edición de la malla: esa es ${esc(fx.titulo)}, ${esc(fx.ed)}.</span>${tengo('Cuando tengas la de la malla:')}`:''}
         ${otro?`<span class="ry-small ry-muted">La malla pone como principal ${esc(principal.titulo)}; esta unidad se escribió con ${esc(fx.titulo)}.</span>`:''}
         ${s.u!=null && /5\.ª ed/.test(lect) && /6\.ª/.test(fx.ed||'')?`<span class="ry-small ry-muted">La unidad cita la 5.ª edición. Si tienes la 6.ª, revisa que las secciones calcen.</span>`:''}
-        ${!libro ? tengo('') : puente ? '' : `<span class="ry-small ry-muted">${libro.fuente==='digital'?'Lo lees en tu PDF':'Lo lees en papel'} · <a class="ry-link" href="#" onclick="lecCambiarFuente('${libro.id}');return false">cambiar</a></span>`}
+        ${!libro ? tengo('') : puente ? '' : `<span class="ry-small ry-muted">${libro.fuente==='digital'?'Lo lees en tu PDF':'Lo lees en papel'} · <a class="ry-link" href="#" onclick="lecCambiarFuente('${libro.id}');return false">cambiar</a></span>${lecPdfHay()?lecPdfLibroHtml(libro,true):''}`}
         ${fx.url?`<a class="ry-link ry-small" href="${esc(fx.url)}" target="_blank" rel="noopener">Página oficial →</a>`:''}
       </div>
       <div class="lec-ramo-sigue"><span class="k">Sigue</span>${sigue}</div>

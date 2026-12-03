@@ -213,9 +213,9 @@ const NAV_META = {};
 })();
 
 /* Marcador de versión · lo sube solo el hook de pre-commit (scripts/bump-version.sh) */
-const RYU_VERSION = 'V48';
+const RYU_VERSION = 'V49';
 /* Fecha y hora del commit · también la estampa el hook (scripts/bump-version.sh) */
-const RYU_FECHA = '03.12.2026 11:00';
+const RYU_FECHA = '03.12.2026 14:06';
 
 /* Ryuzaki es claro desde el 25.11.2026: ya no hay paletas oscuras */
 let currentPage = 'dashboard';
