@@ -42,6 +42,11 @@ function watariDonde(){
   if(p==='in-escribe') return { hilo:'in-escribe', etiqueta:'Inglés · Escritura', contexto:'Habitación Inglés, escritura: corrige textos en inglés con precisión y cariño.' };
   if(/^in-|^ingles$/.test(p)) return { hilo:'ingles', etiqueta:'Inglés', contexto:'Habitación Inglés de Ryuzaki: gramática, vocabulario, lectura, pronunciación, escucha, escritura y canciones.' };
   if(p==='u'||p==='facultades'||p==='chispas') return { hilo:'la-u', etiqueta:'La U', contexto:'La U: su universidad personal, con licenciaturas en Matemáticas, Filosofía y Música.' };
+  if(p==='lectura' && typeof LEC_SES!=='undefined' && LEC_SES && LEC_SES.tipo!=='frio'){
+    const s=LEC_SES, rc=s.tramo?.ramo||s.libro?.ramo, r=rc && typeof U_IDX!=='undefined' ? U_IDX[rc] : null, un=s.tramo?.unidad;
+    return { hilo:'lec-'+(s.libro?.id||'libro'), etiqueta:recorte(s.libro?.titulo||'Lectura',40),
+      contexto:`Está en una sesión del lector: ${s.libro?.titulo||''}${s.libro?.autor?', de '+s.libro.autor:''}${s.tramo?.titulo?', tramo «'+s.tramo.titulo+'»':''}${s.tramo&&lecRango(s.tramo)?' ('+lecRango(s.tramo)+')':''}${r?`, para el ramo ${rc} ${r.nom}${un!=null&&r.uni?.[un]?', unidad '+(un+1)+': '+r.uni[un].t:''}`:''}. Va en el paso «${s.paso}». No le resumas el tramo antes de que lo lea.` };
+  }
   return { hilo:'general', etiqueta:'Conversación general', contexto:'' };
 }
 

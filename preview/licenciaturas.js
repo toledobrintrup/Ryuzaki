@@ -443,7 +443,10 @@ async function uExamen(cid, cod, res){
   if(ok){ rerender(); showToast(res==='no'?'Anotado. Se rinde de nuevo cuando quieras.':`${cod} ${U_RES[res][0].toLowerCase()}`); }
 }
 /* los quizzes y simulacros son práctica: se guardan aciertos y minutos, sin nota; lo no respondido cuenta como malo */
-const uOpts = (cid,cod,u,tipo) => ({ area:'u', nota:false, completa:true, guardar: async s => uGuardar({ carrera:cid, ramo:cod, unidad:u, tipo, aciertos:s.ok, total:s.total, minutos:s.min }) });
+const uOpts = (cid,cod,u,tipo) => ({ area:'u', nota:false, completa:true, u, tipo,
+  finAcc: tipo==='quiz' && u!==null && typeof lecRepasarLibroBtn==='function' ? ()=>lecRepasarLibroBtn(cod,u) : null,
+  antes: tipo==='quiz' && u!==null && typeof lecLibroCerradoHtml==='function' ? ()=>lecLibroCerradoHtml(cod,u) : null,
+  guardar: async s => uGuardar({ carrera:cid, ramo:cod, unidad:u, tipo, aciertos:s.ok, total:s.total, minutos:s.min }) });
 function uQuiz(cid,cod,u){ const r=uRamo(cid,cod); inIniciar('ramo', `${cod} · Unidad ${u+1} · quiz`, r.uni[u].quiz.map(x=>({ ...x, m:'u' })), ()=>uQuiz(cid,cod,u), uOpts(cid,cod,u,'quiz')); }
 function uProblemas(cid,cod,u){ const r=uRamo(cid,cod); inIniciar('ramo', `${cod} · Unidad ${u+1} · problemas`, r.uni[u].prob.map(x=>({ ...x, m:'u' })), ()=>uProblemas(cid,cod,u), uOpts(cid,cod,u,'problemas')); }
 function uPrueba(cid,cod){ const r=uRamo(cid,cod); const pool=r.uni.flatMap(un=>un.quiz); inIniciar('ramo', `${cod} · Simulacro con las unidades`, inTomar(pool,Math.min(15,pool.length)).map(x=>({ ...x, m:'u' })), ()=>uPrueba(cid,cod), uOpts(cid,cod,null,'prueba')); }
@@ -534,7 +537,8 @@ function uRamoPagina(){
         <div class="ry-head">${ryLabel('01 · Lectura obligatoria','u')}${st.lectura?ryStatus('Leída','ok'):''}</div>
         <p class="ry-body" style="font-size:17px;margin:0">${un.lect}</p>
         <span class="ry-small ry-muted">Lee con lápiz: cada definición y cada teorema, en tu cuaderno y con tus palabras.</span>
-        ${st.lectura?'':`<button class="btn" style="margin-top:auto" onclick="uMarcar('${cid}','${cod}',${u},'lectura')">Marcar como leída</button>`}
+        ${typeof lecUnidadAccHtml==='function'?lecUnidadAccHtml(cid,cod,u,st.lectura):''}
+        ${st.lectura?'':typeof lecUnidadAccHtml==='function'?`<a class="ry-link ry-small" href="#" style="margin-top:auto" onclick="uMarcar('${cid}','${cod}',${u},'lectura');return false">Marcar como leída sin Watari</a>`:`<button class="btn" style="margin-top:auto" onclick="uMarcar('${cid}','${cod}',${u},'lectura')">Marcar como leída</button>`}
       </section>
       <section class="card stack" style="flex:1 1 360px">
         <div class="ry-head">${ryLabel('02 · Guía de ejercicios','u')}${st.guia?ryStatus('Hecha','ok'):''}</div>
@@ -564,6 +568,7 @@ function uRamoPagina(){
   ${uAviso()}
   ${e.faltan.length?`<div class="ry-aviso" style="margin-bottom:var(--gap)">${ryGlyph('sello',36)}<span>Watari te recomienda aprobar primero ${e.faltan.map(p=>`<b>${p} ${esc(U_IDX[p].nom)}</b>`).join(', ')}. Puedes entrar igual: es un consejo, no un candado.</span></div>`:''}
   ${inRunHtml()}
+  ${typeof lecRamoHtml==='function'?lecRamoHtml(cid,cod):''}
   <div class="ry-row">
     <section class="card stack" style="flex:3 1 460px">
       <div class="ry-head">${ryLabel('Cómo vas','u')}${ryStatus(e.aprobado?U_RES[e.examen][0]:U_ESTADO[e.estado][0],U_ESTADO[e.estado][1])}</div>

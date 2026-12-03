@@ -950,7 +950,7 @@ function inRunInner(){
   const prog=R.items.map((_,k)=>`<i class="${R.res[k]?(R.res[k].ok?'ok':'bad'):k===R.i?'now':''}"></i>`).join('');
   return `<section class="card featured in-run">
     <div class="in-run-top"><span class="ry-label">${sq(R.opts?.area||'ingles')}${esc(R.titulo)}</span><span class="in-run-n">${String(R.i+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span><button type="button" class="btn sm ghost" onclick="inTerminar()" ${R.corrigiendo?'disabled':''} title="${R.opts?.nota||R.opts?.completa?'Lo que no respondas cuenta como malo':'Guarda lo que llevas'}">Terminar aquí</button></div>
-    <div class="in-run-prog" aria-hidden="true">${prog}</div>
+    <div class="in-run-prog" aria-hidden="true">${prog}</div>${R.opts?.antes?R.opts.antes():''}
     <div class="in-kind">${IN_TIPO[it.t]||''}${it.m?' · '+(IN_MOD[it.m]||''):''}${it.tema&&temaById(it.tema)?' · '+temaById(it.tema).titulo:''}</div>
     <div class="in-run-body">${inItemHtml(it, R.res[R.i], ultimo)}</div>
   </section>`;
@@ -1073,7 +1073,7 @@ function inResumenHtml(){
     <div class="in-fin-main">${nota!==null?`<div class="in-nota${nota<4?' roja':''}">${ryFig(notaTxt(nota),'xl',{ mx:true })}<span>nota</span></div>`:ryFig(`${s.ok}<span class="in-fin-de">/${s.total}</span>`,'xl')}<div class="stack" style="gap:6px"><span class="ry-title">${frase}</span><span class="ry-small ry-muted">${nota!==null?`${s.ok} de ${s.total} correctas · `:''}${pct} % de aciertos · ${s.min} min${R.opts?.area?'':` · racha de ${rc.n} ${rc.n===1?'día':'días'}`}</span></div></div>
     ${s.filas.length>1?`<div class="ry-specs">${s.filas.map(f=>`<div><span>${IN_MOD[f.modulo]||f.modulo}${f.tema&&temaById(f.tema)?' · '+temaById(f.tema).titulo:''}</span><span>${f.aciertos} / ${f.total}</span></div>`).join('')}</div>`:''}
     ${R.guardado?'':`<span class="ry-small" style="color:var(--rojo)">${inAvisoGuardar()||'No se guardó este avance.'}</span>`}
-    <div class="in-fin-acc">${R.rehacer?`<button type="button" class="btn accent" onclick="inOtraRonda()">Otra ronda</button>`:''}<button type="button" class="btn" onclick="inCerrar()">Cerrar</button></div>
+    <div class="in-fin-acc">${R.rehacer?`<button type="button" class="btn accent" onclick="inOtraRonda()">Otra ronda</button>`:''}${R.opts?.finAcc?R.opts.finAcc():''}<button type="button" class="btn" onclick="inCerrar()">Cerrar</button></div>
   </section>`;
 }
 function inOtraRonda(){ const f=IN_RUN&&IN_RUN.rehacer; if(f) f(); }
